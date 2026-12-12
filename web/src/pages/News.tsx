@@ -4,6 +4,7 @@ import { useNews } from '../lib/useNews'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import type { NewsTag } from '../lib/types'
+import dwNews from '../assets/brand/dw-news.webp'
 
 export function News() {
   const { news, loading, reload } = useNews()
@@ -15,9 +16,13 @@ export function News() {
 
   return (
     <div className="container page">
-      <h1 className="page-title display">
-        <span className="page-title__icon">📰</span> Новости
-      </h1>
+      <header className="news-hero">
+        <img src={dwNews} alt="DW News" width={640} height={573} />
+        <div>
+          <h1 className="page-title display">Новости</h1>
+          <p className="lead">Обновления, ивенты и важные объявления DreamWorld.</p>
+        </div>
+      </header>
 
       {canPost && <NewsEditor onCreated={reload} />}
 

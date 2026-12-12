@@ -6,6 +6,7 @@ import { ServerStatusCard } from '../components/ServerStatusCard'
 import { NewsCard } from '../components/NewsCard'
 import { useNews } from '../lib/useNews'
 import { Moon } from '../components/Moon'
+import wordmark from '../assets/brand/dreamworld.webp'
 
 const FEATURES = [
   { to: '/news', icon: '📰', title: 'Новости', text: 'Обновления, ивенты и важные объявления сервера.' },
@@ -31,8 +32,10 @@ export function Home() {
         <div className="hero__sky" aria-hidden />
         <Moon />
         <div className="container hero__content">
-          <h1 className="hero__title display">{SITE.name}</h1>
-          <p className="hero__tagline">{SITE.tagline}</p>
+          <h1 className="hero__title">
+            <img src={wordmark} alt={SITE.name} width={1600} height={227} />
+          </h1>
+          <p className="hero__tagline pixel">{SITE.tagline}</p>
           <p className="hero__desc">{SITE.description}</p>
           <div className="hero__actions">
             <CopyIp ip={SITE.serverIp} />

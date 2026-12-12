@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { SITE } from '../config'
 import { useAuth } from '../lib/auth'
 import { headUrl } from '../lib/format'
-import { Logo } from './Logo'
+import dwLogo from '../assets/brand/dw.webp'
 
 const NAV = [
   { to: '/', label: 'Главная', end: true },
@@ -23,7 +23,7 @@ export function Header() {
     <header className="header">
       <div className="container header__inner">
         <Link to="/" className="header__brand" onClick={() => setOpen(false)}>
-          <Logo size={32} />
+          <img src={dwLogo} alt="" width={50} height={32} className="header__logo" />
           <span className="display">{SITE.name}</span>
         </Link>
 

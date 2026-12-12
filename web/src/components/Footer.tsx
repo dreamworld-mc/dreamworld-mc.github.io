@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 import { SITE } from '../config'
+import wordmark from '../assets/brand/dreamworld.webp'
 
 export function Footer() {
   return (
     <footer className="footer">
       <div className="container footer__inner">
         <div>
-          <div className="display footer__title">{SITE.name}</div>
+          <img src={wordmark} alt={SITE.name} className="footer__logo" />
           <p className="muted">{SITE.tagline}</p>
         </div>
         <div className="footer__links">
