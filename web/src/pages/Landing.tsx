@@ -59,10 +59,10 @@ export function Landing() {
       {SITE.screenshots.length > 0 && (
         <section className="section">
           <div className="container">
-            <h2 className="section-title display">Скриншоты</h2>
+            <h2 className="section-title display reveal">Скриншоты</h2>
             <div className="gallery">
               {SITE.screenshots.map((s) => (
-                <figure key={s.src} className="gallery__item">
+                <figure key={s.src} className="gallery__item reveal">
                   <img src={`${import.meta.env.BASE_URL}${s.src}`} alt={s.caption ?? ''} loading="lazy" />
                   {s.caption && <figcaption>{s.caption}</figcaption>}
                 </figure>
@@ -74,9 +74,9 @@ export function Landing() {
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title display">Как начать</h2>
+          <h2 className="section-title display reveal">Как начать</h2>
           <div className="steps">
-            <div className="step">
+            <div className="step reveal">
               <div className="step__n display">01</div>
               <h3>Установи сборку</h3>
               <p>
@@ -87,14 +87,14 @@ export function Landing() {
                 или Prism Launcher: импортируй сборку и запусти.
               </p>
             </div>
-            <div className="step">
+            <div className="step reveal">
               <div className="step__n display">02</div>
               <h3>Зайди на сервер</h3>
               <p>
                 Сетевая игра → Добавить сервер → адрес <b className="ip-inline">{SITE.serverIp}</b>
               </p>
             </div>
-            <div className="step">
+            <div className="step reveal">
               <div className="step__n display">03</div>
               <h3>Зарегистрируйся на сайте</h3>
               <p>Откроется кабинет игрока: новости, банк, карта Ада, мессенджер и статистика.</p>
@@ -105,7 +105,7 @@ export function Landing() {
 
       <section className="section">
         <div className="container">
-          <div className="cta">
+          <div className="cta reveal">
             <div className="cta__text">
               <h2 className="display">Кабинет игрока</h2>
               <p>Лента новостей, банк, карта дорог Ада, мессенджер и статистика — после входа на сайт.</p>
@@ -132,8 +132,8 @@ export function Landing() {
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title display">Сообщество</h2>
-          <div className="socials">
+          <h2 className="section-title display reveal">Сообщество</h2>
+          <div className="socials reveal">
             <SocialLinks big />
           </div>
         </div>

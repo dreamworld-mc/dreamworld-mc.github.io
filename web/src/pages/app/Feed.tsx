@@ -98,7 +98,7 @@ function FeaturedPost({ post }: { post: NewsPost }) {
 function PostRow({ post }: { post: NewsPost }) {
   const d = new Date(post.created_at)
   return (
-    <article className="post">
+    <article className="post reveal">
       <div className="post__date">
         <b className="display">{d.getDate()}</b>
         <span>{d.toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '')}</span>

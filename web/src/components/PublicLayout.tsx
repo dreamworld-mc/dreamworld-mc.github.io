@@ -4,6 +4,7 @@ import { SITE } from '../config'
 import { useAuth } from '../lib/auth'
 import { SocialLinks } from './Social'
 import { Footer } from './Footer'
+import { useReveal } from '../lib/useReveal'
 import dwLogo from '../assets/brand/dw.webp'
 
 // Оболочка для гостевых страниц: главная, правила, вход
@@ -13,6 +14,7 @@ export function PublicLayout() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
+  useReveal(pathname)
 
   return (
     <div className="app">
@@ -44,7 +46,9 @@ export function PublicLayout() {
         </div>
       </header>
       <main className="main">
-        <Outlet />
+        <div key={pathname} className="route">
+          <Outlet />
+        </div>
       </main>
       <Footer />
     </div>

@@ -1576,3 +1576,387 @@ h3 {
   color: var(--muted);
   font-size: 0.94rem;
 }
+
+/* =========================================================
+   Анимации и «живость»
+   ========================================================= */
+
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes logo-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-5px);
+  }
+  70% {
+    transform: translateY(1px);
+  }
+}
+@keyframes shine {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+@keyframes glow-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Смена страницы — мягкое появление */
+.route {
+  animation: fade-in 0.35s var(--ease-out);
+}
+
+/* Главная: логотип и элементы появляются по очереди */
+.hero__wordmark {
+  animation: logo-in 0.7s var(--ease-out) both;
+}
+.hero__desc {
+  animation: fade-up 0.6s 0.25s var(--ease-out) both;
+}
+.hero__actions {
+  animation: fade-up 0.6s 0.35s var(--ease-out) both;
+}
+.hero__mirror,
+.hero .status {
+  animation: fade-up 0.6s 0.45s var(--ease-out) both;
+}
+.hero::before {
+  /* свечение за логотипом мягко «дышит» */
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 640px;
+  height: 260px;
+  max-width: 90vw;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at center, rgba(255, 210, 63, 0.1), transparent 70%);
+  animation: glow-pulse 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Блоки, которые появляются при прокрутке */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s var(--ease-out),
+    transform 0.6s var(--ease-out);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+.steps .step:nth-child(2) {
+  transition-delay: 0.08s;
+}
+.steps .step:nth-child(3) {
+  transition-delay: 0.16s;
+}
+
+/* Кнопки: приподнимаются, вдавливаются, у жёлтой — пробегающий блик */
+.btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.18s var(--ease-spring),
+    box-shadow 0.18s var(--ease-out),
+    background 0.15s,
+    border-color 0.15s;
+}
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #000;
+  border-color: #45454c;
+}
+.btn--primary:hover {
+  box-shadow: 0 6px 0 var(--yellow-dark);
+  border-color: var(--yellow);
+}
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #000;
+  transition-duration: 0.05s;
+}
+.btn--primary:active {
+  box-shadow: 0 1px 0 var(--yellow-dark);
+}
+.btn--primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  pointer-events: none;
+}
+.btn--primary:hover::after {
+  animation: shine 0.7s var(--ease-out);
+}
+.btn svg {
+  transition: transform 0.2s var(--ease-spring);
+}
+.btn:hover svg {
+  transform: translateY(2px);
+}
+.btn:disabled:hover,
+.btn.is-soon:hover {
+  transform: none;
+}
+
+/* Копирование адреса */
+.copy-ip {
+  transition:
+    transform 0.18s var(--ease-spring),
+    box-shadow 0.18s var(--ease-out),
+    border-color 0.15s;
+}
+.copy-ip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #000;
+  border-color: #45454c;
+}
+.copy-ip__hint {
+  transition:
+    color 0.15s,
+    background 0.2s,
+    border-color 0.2s;
+}
+.copy-ip.is-copied .copy-ip__hint {
+  color: #111;
+  background: var(--green);
+  border-color: var(--green);
+  animation: pop 0.35s var(--ease-spring);
+}
+
+/* Ссылки в шапке: подчёркивание вырастает из центра */
+.header__link::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -13px;
+  height: 2px;
+  background: var(--border-strong);
+  transform: scaleX(0);
+  transition:
+    transform 0.25s var(--ease-out),
+    background 0.2s;
+}
+.header__link:hover::after {
+  transform: scaleX(1);
+}
+.header__link.is-active::after {
+  background: var(--yellow);
+  transform: scaleX(1);
+}
+
+/* Discord и Telegram — фирменные цвета при наведении */
+.icon-btn,
+.social-card {
+  --brand: var(--yellow);
+}
+.icon-btn {
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    transform 0.2s var(--ease-spring),
+    box-shadow 0.2s;
+}
+.icon-btn:hover {
+  color: var(--brand);
+  border-color: var(--brand);
+  transform: translateY(-2px);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--brand) 35%, transparent);
+}
+.social-card {
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.2s var(--ease-spring),
+    box-shadow 0.2s;
+}
+.social-card svg {
+  transition:
+    color 0.2s,
+    transform 0.25s var(--ease-spring);
+}
+.social-card:hover {
+  border-color: var(--brand);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+.social-card:hover svg {
+  color: var(--brand);
+  transform: scale(1.12) rotate(-4deg);
+}
+.social-card:hover .social-card__arrow {
+  color: var(--brand);
+}
+
+/* Фильтры-чипы */
+.chip {
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.2s,
+    transform 0.18s var(--ease-spring);
+}
+.chip:hover {
+  transform: translateY(-2px);
+}
+.chip.is-active {
+  animation: pop 0.3s var(--ease-spring);
+}
+
+/* Карточки */
+.cta,
+.step,
+.panel {
+  transition:
+    border-color 0.2s,
+    transform 0.25s var(--ease-out);
+}
+.step:hover .step__n {
+  animation: hop 0.5s var(--ease-out);
+}
+.featured {
+  animation: fade-up 0.5s var(--ease-out) both;
+}
+.featured__badge {
+  transition: transform 0.4s var(--ease-spring);
+}
+.featured:hover .featured__badge {
+  transform: rotate(-3deg) scale(1.08);
+}
+.post h3 {
+  transition: color 0.15s;
+}
+.post:hover h3 {
+  color: var(--yellow);
+}
+
+/* Боковое меню кабинета */
+.sidebar__link {
+  transition:
+    color 0.15s,
+    background 0.15s,
+    padding-left 0.2s var(--ease-out);
+}
+.sidebar__link:hover {
+  padding-left: 16px;
+}
+.sidebar__link svg {
+  transition: transform 0.25s var(--ease-spring);
+}
+.sidebar__link:hover svg {
+  transform: scale(1.15);
+}
+.sidebar__link.is-active::before {
+  animation: grow-y 0.3s var(--ease-out);
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Нижняя панель на телефоне: иконка подпрыгивает */
+.tabbar__item svg {
+  transition: transform 0.2s var(--ease-spring);
+}
+.tabbar__item:active svg {
+  transform: scale(0.85);
+}
+.tabbar__item.is-active svg {
+  animation: hop 0.45s var(--ease-out);
+}
+.tabbar__item.is-active::before {
+  animation: grow-x 0.3s var(--ease-out);
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Правила: оглавление */
+.rules__toc a {
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    padding-left 0.2s var(--ease-out);
+}
+.rules__toc a:hover {
+  padding-left: 20px;
+}
+
+/* Поля ввода */
+.field input,
+.field textarea,
+.field select {
+  transition:
+    border-color 0.15s,
+    box-shadow 0.2s;
+}
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.15);
+}
+
+/* Уважение к настройке «уменьшить движение» */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}

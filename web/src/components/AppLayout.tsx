@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { isDemo } from '../lib/supabase'
 import { headUrl } from '../lib/format'
 import { Icon, type IconName } from './Icon'
+import { useReveal } from '../lib/useReveal'
 import dwLogo from '../assets/brand/dw.webp'
 
 const NAV: { to: string; label: string; short: string; icon: IconName; end?: boolean }[] = [
@@ -25,6 +26,7 @@ export function AppLayout() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [location.pathname])
+  useReveal(location.pathname)
 
   if (loading) return <div className="app-loading">Загрузка…</div>
   if (!userId) return <Navigate to="/login" replace state={{ from: location.pathname }} />
@@ -75,7 +77,9 @@ export function AppLayout() {
 
       <main className="shell__main">
         {isDemo && <div className="demo-note">Демо-режим: данные не сохраняются, база ещё не подключена.</div>}
-        <Outlet />
+        <div key={location.pathname} className="route">
+          <Outlet />
+        </div>
       </main>
 
       <nav className="tabbar">

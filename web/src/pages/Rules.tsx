@@ -17,7 +17,7 @@ export function Rules() {
         </nav>
         <div className="stack">
           {RULES.map((s, i) => (
-            <section key={s.id} id={s.id} className="panel rules__section">
+            <section key={s.id} id={s.id} className="panel rules__section reveal">
               <h2 className="rules__heading">
                 <Icon name={s.icon} size={20} />
                 <span>

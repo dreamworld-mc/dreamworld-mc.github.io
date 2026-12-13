@@ -12,7 +12,7 @@ export function CopyIp({ ip }: { ip: string }) {
     }
   }
   return (
-    <button className="copy-ip" onClick={copy} title="Скопировать адрес">
+    <button className={`copy-ip ${copied ? 'is-copied' : ''}`} onClick={copy} title="Скопировать адрес">
       <span className="copy-ip__ip">{ip}</span>
       <span className="copy-ip__hint">{copied ? 'Скопировано!' : 'Копировать'}</span>
     </button>

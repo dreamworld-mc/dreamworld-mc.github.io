@@ -4,8 +4,8 @@ import { Icon } from './Icon'
 // Кнопки-ссылки на Discord и Telegram
 export function SocialLinks({ big }: { big?: boolean }) {
   const items = [
-    { href: SITE.links.discord, icon: 'discord' as const, label: 'Discord', sub: 'Общение, голосовые и ивенты' },
-    { href: SITE.links.telegram, icon: 'telegram' as const, label: 'Telegram', sub: 'Новости и анонсы сервера' },
+    { href: SITE.links.discord, icon: 'discord' as const, label: 'Discord', brand: '#5865F2', sub: 'Общение, голосовые и ивенты' },
+    { href: SITE.links.telegram, icon: 'telegram' as const, label: 'Telegram', brand: '#26A5E4', sub: 'Новости и анонсы сервера' },
   ].filter((i) => i.href)
   return (
     <>
@@ -18,6 +18,7 @@ export function SocialLinks({ big }: { big?: boolean }) {
           className={big ? 'social-card' : 'icon-btn'}
           aria-label={i.label}
           title={i.label}
+          style={{ '--brand': i.brand } as React.CSSProperties}
         >
           <Icon name={i.icon} size={big ? 27 : 18} />
           {big && (
