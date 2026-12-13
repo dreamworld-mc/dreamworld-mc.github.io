@@ -3,7 +3,7 @@ name: Deploy site
 
 on:
   push:
-    branches: [claude/vibrant-wozniak-5ay9hw, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          BASE_PATH: /dreamworld/
+          BASE_PATH: /
           # Ключи Supabase задаются в Settings → Secrets and variables → Actions → Variables
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
