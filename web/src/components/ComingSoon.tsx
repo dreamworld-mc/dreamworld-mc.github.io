@@ -12,7 +12,7 @@ interface Props {
 // Заглушка для разделов, которые будем делать следующими
 export function ComingSoon({ icon, title, description, features, children }: Props) {
   return (
-    <div className="container page">
+    <div className="app-page">
       <h1 className="page-title display">
         <Icon name={icon} size={28} className="page-title__icon" /> {title}
       </h1>

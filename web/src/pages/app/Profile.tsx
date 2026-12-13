@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { useAuth } from '../lib/auth'
-import { supabase } from '../lib/supabase'
-import { formatDate } from '../lib/format'
+import { useAuth } from '../../lib/auth'
+import { supabase } from '../../lib/supabase'
+import { formatDate } from '../../lib/format'
 
 const ROLE_LABEL = { player: 'Игрок', moderator: 'Модератор', admin: 'Администратор' }
 
 export function Profile() {
-  const { session, profile, loading, signOut, refreshProfile } = useAuth()
+  const { profile, signOut, refreshProfile } = useAuth()
   const [code, setCode] = useState<{ code: string; expires_at: string } | null>(null)
   const [error, setError] = useState('')
 
@@ -18,20 +17,21 @@ export function Profile() {
     return () => clearInterval(t)
   }, [code, profile?.minecraft_uuid, refreshProfile])
 
-  if (loading) return <div className="container page muted">Загрузка…</div>
-  if (!session) return <Navigate to="/login" replace />
-  if (!profile) return <div className="container page muted">Профиль не найден.</div>
+  if (!profile) return <div className="app-page muted">Профиль не найден.</div>
 
   const getCode = async () => {
-    if (!supabase) return
     setError('')
+    if (!supabase) {
+      // демо: просто показываем пример кода
+      return setCode({ code: 'DEMO42', expires_at: new Date(Date.now() + 600_000).toISOString() })
+    }
     const { data, error } = await supabase.rpc('create_link_code')
     if (error) return setError(error.message)
     setCode(Array.isArray(data) ? data[0] : data)
   }
 
   return (
-    <div className="container page">
+    <div className="app-page">
       <div className="profile">
         <div className="panel profile__card">
           <img

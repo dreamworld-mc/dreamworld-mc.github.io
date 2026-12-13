@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { SITE } from '../config'
+import { SocialLinks } from './Social'
 import wordmark from '../assets/brand/dreamworld.webp'
 
 export function Footer() {
@@ -12,11 +13,10 @@ export function Footer() {
         </div>
         <div className="footer__links">
           <Link to="/rules">Правила</Link>
-          <Link to="/news">Новости</Link>
-          {SITE.links.discord && <a href={SITE.links.discord} target="_blank" rel="noreferrer">Discord</a>}
-          {SITE.links.telegram && <a href={SITE.links.telegram} target="_blank" rel="noreferrer">Telegram</a>}
+          <Link to="/login">Вход</Link>
+          <SocialLinks />
         </div>
-        <p className="muted footer__note">
+        <p className="footer__note">
           Не является официальным продуктом Minecraft. Не одобрено и не связано с Mojang или Microsoft.
         </p>
       </div>
