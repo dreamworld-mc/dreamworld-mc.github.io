@@ -10,7 +10,9 @@ import dwLogo from '../assets/brand/dw.webp'
 export function PublicLayout() {
   const { pathname } = useLocation()
   const { userId } = useAuth()
-  useEffect(() => window.scrollTo(0, 0), [pathname])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   return (
     <div className="app">

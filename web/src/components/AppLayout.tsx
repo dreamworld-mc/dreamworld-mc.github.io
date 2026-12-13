@@ -22,7 +22,9 @@ const ROLE_LABEL = { player: 'Игрок', moderator: 'Модератор', admi
 export function AppLayout() {
   const { userId, profile, loading, signOut } = useAuth()
   const location = useLocation()
-  useEffect(() => window.scrollTo(0, 0), [location.pathname])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location.pathname])
 
   if (loading) return <div className="app-loading">Загрузка…</div>
   if (!userId) return <Navigate to="/login" replace state={{ from: location.pathname }} />
