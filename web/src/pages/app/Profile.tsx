@@ -6,6 +6,7 @@ import { formatDate } from '../../lib/format'
 import { Icon } from '../../components/Icon'
 import { LinkCode } from '../../components/LinkCode'
 import { NicknameForm } from '../../components/NicknameForm'
+import { TelegramConnect } from '../../components/TelegramConnect'
 
 const ROLE = {
   player: { label: 'Игрок', cls: 'tag--gray' },
@@ -72,6 +73,12 @@ export function Profile() {
             </>
           )}
         </section>
+        {!isDemo && (
+          <section className="panel pf-card">
+            <h2>Уведомления</h2>
+            <TelegramConnect />
+          </section>
+        )}
         {!isDemo && <PasswordForm />}
       </div>
 

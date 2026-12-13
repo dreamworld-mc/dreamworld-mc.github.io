@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import { SITE } from '../../config'
 import { useAuth } from '../../lib/auth'
 import { isDemo } from '../../lib/supabase'
 import {
@@ -11,6 +12,9 @@ import {
   reviewApplication,
   setSetting,
   testWebhook,
+  adminSetupTelegram,
+  adminTelegramStatus,
+  adminGetSetting,
   setRole,
   adminRename,
   banPlayer,
@@ -75,7 +79,12 @@ export function Admin() {
       {error && <div className="alert alert--error">{error}</div>}
       {tab === 'apps' && <Applications apps={apps} reload={loadApps} />}
       {tab === 'players' && <Players me={profile.id} />}
-      {tab === 'settings' && <Settings />}
+      {tab === 'settings' && (
+        <div className="stack">
+          <TelegramSettings />
+          <Settings />
+        </div>
+      )}
     </div>
   )
 }
@@ -592,6 +601,122 @@ function Settings() {
         )}
       </div>
       {isDemo && <p className="muted small">В демо-режиме сообщения в Discord не отправляются.</p>}
+      {msg && <div className={`alert ${msg.ok ? 'alert--ok' : 'alert--error'}`}>{msg.text}</div>}
+    </section>
+  )
+}
+
+// ---------------- Telegram-бот ----------------
+
+function TelegramSettings() {
+  const [connected, setConnected] = useState(false)
+  const [token, setToken] = useState('')
+  const [welcome, setWelcome] = useState('')
+  const [savedWelcome, setSavedWelcome] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const st = await getSettings()
+      setConnected(Boolean(st.telegram_token))
+      const w = await adminGetSetting('telegram_welcome')
+      setWelcome(w)
+      setSavedWelcome(w)
+    } catch {
+      /* старые версии базы без этих функций */
+    }
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const connect = async () => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await adminSetupTelegram(token)
+      setToken('')
+      // Telegram отвечает через пару секунд
+      let res = await adminTelegramStatus()
+      for (let i = 0; i < 8 && res.state === 'waiting'; i++) {
+        await new Promise((r) => setTimeout(r, 1000))
+        res = await adminTelegramStatus()
+      }
+      if (res.state === 'ok') setMsg({ ok: true, text: 'Бот подключён! Напиши ему /start, чтобы проверить.' })
+      else if (res.state === 'waiting') setMsg({ ok: true, text: 'Токен сохранён. Telegram ещё не ответил — проверь бота через минуту.' })
+      else setMsg({ ok: false, text: 'Telegram не принял подключение: ' + (res.detail ?? 'неизвестная ошибка') })
+      await load()
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveWelcome = async () => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await setSetting('telegram_welcome', welcome)
+      setSavedWelcome(welcome)
+      setMsg({ ok: true, text: 'Приветствие сохранено' })
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel settings">
+      <div className="settings__head">
+        <Icon name="telegram" size={22} className="tg-color" />
+        <div>
+          <h2>Telegram-бот @{SITE.telegramBot}</h2>
+          <p className="muted small">
+            Уведомления игрокам о заявке и связь с администрацией, как в Livegram.{' '}
+            {connected ? <b className="ok-text">Подключён</b> : <b className="warn-text">Не подключён</b>}
+          </p>
+        </div>
+      </div>
+      <ol className="settings__how muted small">
+        <li>
+          В @BotFather: <code>/mybots</code> → бот → «API Token». Скопируй токен.
+        </li>
+        <li>Вставь его сюда и нажми «Подключить». Токен хранится в закрытой части базы.</li>
+        <li>Чтобы получать заявки и сообщения в Telegram, включи уведомления у себя в профиле.</li>
+      </ol>
+      <div className="form__row">
+        <label className="field settings__input">
+          <input
+            type="password"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder={connected ? 'Новый токен — только если меняешь бота' : '123456789:AA…'}
+            autoComplete="off"
+          />
+        </label>
+        <button className="btn btn--primary" disabled={busy || token.trim().length < 30} onClick={connect}>
+          {connected ? 'Переподключить' : 'Подключить'}
+        </button>
+      </div>
+      <label className="field">
+        <span>Приветствие по /start</span>
+        <textarea
+          rows={6}
+          maxLength={3500}
+          value={welcome}
+          onChange={(e) => setWelcome(e.target.value)}
+          placeholder="Пусто — стандартное приветствие: о сервере, заявка на сайте, уведомления и связь с администрацией"
+        />
+        <small className="muted">Под приветствием бот сам добавит кнопки: заявка, сайт, Конституция, Discord и канал.</small>
+      </label>
+      <div className="form__row">
+        <button className="btn btn--small" disabled={busy || welcome === savedWelcome} onClick={saveWelcome}>
+          Сохранить приветствие
+        </button>
+      </div>
       {msg && <div className={`alert ${msg.ok ? 'alert--ok' : 'alert--error'}`}>{msg.text}</div>}
     </section>
   )

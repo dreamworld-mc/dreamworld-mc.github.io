@@ -42,7 +42,7 @@ npm run dev
 
 1. Зарегистрируйся на [supabase.com](https://supabase.com) и создай проект (бесплатный тариф).
 2. Открой **SQL Editor → New query**. По очереди выполни (**Run**) файлы
-   `supabase/migrations/0001_init.sql`, `0002_applications.sql` и `0003_profile.sql`.
+   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql` и `0004_telegram.sql`.
    Новые файлы в этой папке выполняй так же, по порядку.
 3. **Authentication → Sign In / Providers → Email**: выключи **Confirm email** и сохрани.
    Вход идёт по нику, поэтому подтверждать почту не нужно.
@@ -51,6 +51,19 @@ npm run dev
    добавь `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY`. Затем перезапусти деплой.
    Для локального запуска эти же значения положи в `web/.env.local` (по образцу `web/.env.example`).
 6. Зарегистрируйся на сайте под ником `mrgr1zzx`, и админ-панель откроется сразу.
+
+## Telegram-бот
+
+Бот принимает сообщения игроков и пересылает их администраторам (ответ реплаем уходит обратно игроку),
+а также присылает игрокам уведомления о заявке.
+
+1. В Supabase открой **Edge Functions → Deploy a new function → Via Editor**. Назови функцию `telegram-bot`,
+   вставь код из `supabase/functions/telegram-bot/index.ts` и нажми **Deploy**.
+2. В настройках функции выключи **Verify JWT** (Telegram ходит без ключа Supabase; функция сама проверяет секрет) и сохрани.
+3. Если бот был подключён к Livegram или другому конструктору, отключи его там.
+4. В @BotFather возьми токен бота (`/mybots` → бот → API Token; при сомнениях — `/revoke` для нового).
+5. На сайте: **Админ-панель → Настройки → Telegram-бот** — вставь токен и нажми «Подключить».
+6. В **Профиле → Уведомления** подключи свой Telegram: туда будут приходить заявки и сообщения игроков.
 
 Забытый пароль игрока можно сбросить в Supabase: **Authentication → Users**.
 

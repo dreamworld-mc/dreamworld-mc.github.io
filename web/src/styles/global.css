@@ -3476,3 +3476,45 @@ h3 {
 .player__rename input:focus {
   border-color: var(--yellow);
 }
+
+/* Telegram-уведомления */
+.tg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tg--compact {
+  padding: 12px 14px;
+  border: 1px solid rgba(38, 165, 228, 0.35);
+  background: rgba(38, 165, 228, 0.06);
+}
+.tg__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: #26a5e4;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+}
+.tg__icon.is-on {
+  color: var(--green);
+}
+.tg__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 160px;
+  line-height: 1.35;
+}
+.tg__error {
+  width: 100%;
+}
+.tg-color {
+  color: #26a5e4;
+}
+.settings code {
+  color: var(--yellow);
+}

@@ -453,3 +453,51 @@ export async function changePassword(password: string) {
     throw new Error('Не удалось сменить пароль: ' + error.message)
   }
 }
+
+// ---------------- Telegram ----------------
+
+export interface TelegramLink {
+  username: string | null
+  linked_at: string
+}
+
+export async function getMyTelegram(userId: string): Promise<TelegramLink | null> {
+  if (!supabase) return null
+  const { data } = await supabase.from('telegram_links').select('username,linked_at').eq('profile_id', userId).maybeSingle()
+  return (data as TelegramLink) ?? null
+}
+
+/** Ссылка на бота с одноразовым кодом привязки */
+export async function createTelegramLink(bot: string) {
+  if (!supabase) throw new Error('В демо-режиме Telegram не подключается')
+  const { data, error } = await supabase.rpc('create_telegram_link')
+  if (error) throw new Error(error.message)
+  return `https://t.me/${bot}?start=link_${data as string}`
+}
+
+export async function telegramUnlink() {
+  if (!supabase) return
+  const { error } = await supabase.rpc('telegram_unlink')
+  if (error) throw new Error(error.message)
+}
+
+export async function adminSetupTelegram(token: string) {
+  if (!supabase) throw new Error('В демо-режиме бот не подключается')
+  const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/telegram-bot`
+  const { error } = await supabase.rpc('admin_setup_telegram', { p_token: token, p_webhook_url: url })
+  if (error) throw new Error(/bad token/.test(error.message) ? 'Это не похоже на токен бота. Скопируй его из @BotFather целиком.' : error.message)
+}
+
+export async function adminTelegramStatus(): Promise<{ state: 'none' | 'waiting' | 'ok' | 'error'; detail?: string }> {
+  if (!supabase) return { state: 'none' }
+  const { data, error } = await supabase.rpc('admin_telegram_status')
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function adminGetSetting(key: string): Promise<string> {
+  if (!supabase) return readDb().settings[key] ?? ''
+  const { data, error } = await supabase.rpc('admin_get_setting', { p_key: key })
+  if (error) throw new Error(error.message)
+  return (data as string | null) ?? ''
+}

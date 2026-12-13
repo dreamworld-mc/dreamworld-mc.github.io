@@ -10,6 +10,7 @@ import { Icon } from '../../components/Icon'
 import { LinkCode } from '../../components/LinkCode'
 import { Attachments } from '../../components/Attachments'
 import { NicknameForm } from '../../components/NicknameForm'
+import { TelegramConnect } from '../../components/TelegramConnect'
 import { ApplicationFields, draftReady, emptyDraft, type ApplicationDraft } from '../../components/ApplicationFields'
 import dwLogo from '../../assets/brand/dw.webp'
 
@@ -235,6 +236,8 @@ export function ApplicationGate() {
               ? 'Ответь в переписке ниже — после этого заявку рассмотрят дальше.'
               : 'Заявка отправлена и ждёт проверки. Если у администрации появятся вопросы, они придут сюда — загляни на сайт чуть позже. Как только заявку одобрят, здесь откроется кабинет игрока.'}
         </p>
+
+        {!rejected && <TelegramConnect compact />}
 
         <section className="gate__chat">
           <h2>
