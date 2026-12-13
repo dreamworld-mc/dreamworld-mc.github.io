@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { supabase, isDemo } from './supabase'
-import { demo, nickToEmail, nicknameTaken, submitApplication, type ApplicationInput } from './api'
+import { demo, loginEmail, nickToEmail, nicknameTaken, submitApplication, type ApplicationInput } from './api'
 import type { Profile } from './types'
 
 interface AuthState {
@@ -75,7 +75,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!p) throw new Error('Игрок с таким ником не найден. Сначала подай заявку.')
         return demoEnter(p)
       }
-      const { error } = await supabase!.auth.signInWithPassword({ email: nickToEmail(nickname), password })
+      const email = (await loginEmail(nickname)) ?? nickToEmail(nickname)
+      const { error } = await supabase!.auth.signInWithPassword({ email, password })
       if (error) throw new Error('Неверный ник или пароль')
     },
 

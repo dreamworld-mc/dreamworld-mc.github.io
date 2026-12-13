@@ -9,6 +9,7 @@ import { Composer, Thread } from '../../components/Thread'
 import { Icon } from '../../components/Icon'
 import { LinkCode } from '../../components/LinkCode'
 import { Attachments } from '../../components/Attachments'
+import { NicknameForm } from '../../components/NicknameForm'
 import { ApplicationFields, draftReady, emptyDraft, type ApplicationDraft } from '../../components/ApplicationFields'
 import dwLogo from '../../assets/brand/dw.webp'
 
@@ -259,6 +260,12 @@ export function ApplicationGate() {
         <details className="gate__details">
           <summary>Твоя заявка</summary>
           <ApplicationSummary app={app} />
+        </details>
+        <details className="gate__details">
+          <summary>Ник: {profile.nickname} — исправить, если ошибся</summary>
+          <div className="gate__nick">
+            <NicknameForm />
+          </div>
         </details>
 
         <div className="form__row">

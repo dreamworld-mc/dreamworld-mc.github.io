@@ -12,10 +12,11 @@ import {
   setSetting,
   testWebhook,
   setRole,
+  adminRename,
   banPlayer,
   unbanPlayer,
 } from '../../lib/api'
-import { formatDate, headUrl } from '../../lib/format'
+import { NICK_RE, formatDate, headUrl } from '../../lib/format'
 import type { Application, ApplicationMessage, ApplicationStatus, PlayerStatus, Profile, Role } from '../../lib/types'
 import { Icon } from '../../components/Icon'
 import { Thread } from '../../components/Thread'
@@ -411,6 +412,7 @@ function PlayerRow({ p, self, open, onToggle, reload }: {
             </>
           ) : (
             <>
+              <RenameSection p={p} reload={reload} />
               <div className="player__section">
                 <h4>Роль</h4>
                 <div className="seg seg--small">
@@ -471,6 +473,41 @@ function PlayerRow({ p, self, open, onToggle, reload }: {
           {error && <div className="alert alert--error">{error}</div>}
         </div>
       )}
+    </div>
+  )
+}
+
+function RenameSection({ p, reload }: { p: Profile; reload: () => Promise<void> }) {
+  const [nick, setNick] = useState(p.nickname)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const valid = NICK_RE.test(nick.trim()) && nick.trim() !== p.nickname
+  return (
+    <div className="player__section">
+      <h4>Ник</h4>
+      <div className="form__row player__rename">
+        <input value={nick} onChange={(e) => setNick(e.target.value)} maxLength={16} spellCheck={false} />
+        <button
+          className="btn btn--small"
+          disabled={busy || !valid}
+          onClick={async () => {
+            setBusy(true)
+            setError('')
+            try {
+              await adminRename(p.id, nick.trim())
+              await reload()
+            } catch (e) {
+              setError((e as Error).message)
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          Переименовать
+        </button>
+      </div>
+      <small className="muted">Не забудь поменять ник и в белом списке сервера.</small>
+      {error && <div className="alert alert--error">{error}</div>}
     </div>
   )
 }

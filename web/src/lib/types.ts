@@ -8,6 +8,9 @@ export interface Profile {
   role: Role
   status: PlayerStatus
   ban_reason?: string | null
+  bio?: string | null
+  discord?: string | null
+  nickname_changed_at?: string | null
   minecraft_uuid: string | null
   linked_at: string | null
   created_at: string

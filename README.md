@@ -42,7 +42,8 @@ npm run dev
 
 1. Зарегистрируйся на [supabase.com](https://supabase.com) и создай проект (бесплатный тариф).
 2. Открой **SQL Editor → New query**. По очереди выполни (**Run**) файлы
-   `supabase/migrations/0001_init.sql` и `supabase/migrations/0002_applications.sql`.
+   `supabase/migrations/0001_init.sql`, `0002_applications.sql` и `0003_profile.sql`.
+   Новые файлы в этой папке выполняй так же, по порядку.
 3. **Authentication → Sign In / Providers → Email**: выключи **Confirm email** и сохрани.
    Вход идёт по нику, поэтому подтверждать почту не нужно.
 4. В **Project Settings → API** скопируй `Project URL` и `anon public` ключ.

@@ -3348,3 +3348,131 @@ h3 {
     padding: 8px 4px;
   }
 }
+
+/* Профиль v2 */
+.pf {
+  max-width: 920px;
+}
+.pf-hero {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+  padding: 28px;
+  margin-bottom: 16px;
+  background:
+    radial-gradient(ellipse 50% 90% at 0% 50%, rgba(255, 210, 63, 0.08), transparent 70%),
+    var(--surface);
+}
+.pf-hero__skin {
+  flex: none;
+  width: 108px;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.6));
+}
+.pf-hero__info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pf-hero__info h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.pf-hero__tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pf-hero__bio {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pf-hero__meta {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.pf-hero__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pf-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.pf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pf-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.pf-logout {
+  margin-top: 24px;
+}
+@media (max-width: 760px) {
+  .pf-grid {
+    grid-template-columns: 1fr;
+  }
+  .pf-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 22px 18px;
+  }
+  .pf-hero__skin {
+    width: 84px;
+  }
+}
+
+.nick-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nick-form__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nick-form__current {
+  padding: 8px 12px;
+  font-size: 1rem;
+  color: var(--yellow);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  overflow-wrap: anywhere;
+}
+.gate__nick {
+  padding: 16px;
+}
+.player__rename {
+  width: 100%;
+  flex-wrap: nowrap;
+}
+.player__rename input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  outline: none;
+}
+.player__rename input:focus {
+  border-color: var(--yellow);
+}

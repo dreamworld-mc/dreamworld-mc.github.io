@@ -128,7 +128,8 @@ export function Register() {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ nickname, plans, about, agree }))
   }, [nickname, draft])
 
-  if (userId) return <Navigate to="/app" replace />
+  // пока заявка отправляется, не уходим со страницы: иначе кабинет откроется раньше, чем она сохранится
+  if (userId && !busy) return <Navigate to="/app" replace />
 
   const nick = nickname.trim()
   const ready = NICK_RE.test(nick) && password.length >= 8 && draftReady(draft)

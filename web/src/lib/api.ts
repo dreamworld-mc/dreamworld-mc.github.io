@@ -395,3 +395,61 @@ export async function testWebhook() {
   const { error } = await supabase.rpc('admin_test_webhook')
   if (error) throw new Error(error.message)
 }
+
+// ---------------- Профиль ----------------
+
+// Ошибки из базы — понятным языком
+const DB_ERRORS: [RegExp, string][] = [
+  [/nickname taken/, 'Этот ник уже занят'],
+  [/bad nickname/, 'Ник: от 3 до 16 символов — латиница, цифры и _'],
+  [/too often/, 'После одобрения заявки ник можно менять не чаще раза в 30 дней'],
+  [/linked to game/, 'Аккаунт привязан к игре — ник берётся оттуда'],
+  [/banned/, 'Аккаунт заблокирован'],
+]
+const dbError = (msg: string) => new Error(DB_ERRORS.find(([re]) => re.test(msg))?.[1] ?? msg)
+
+/** Служебная почта аккаунта по нику (после смены ника почта остаётся прежней) */
+export async function loginEmail(nick: string) {
+  if (!supabase) return null
+  const { data, error } = await supabase.rpc('login_email', { nick })
+  if (error) return null
+  return (data as string | null) ?? null
+}
+
+export async function changeNickname(userId: string, nick: string) {
+  if (!supabase) {
+    const db = readDb()
+    if (db.profiles.some((p) => p.id !== userId && p.nickname.toLowerCase() === nick.toLowerCase())) throw dbError('nickname taken')
+    db.profiles = db.profiles.map((p) => (p.id === userId ? { ...p, nickname: nick, nickname_changed_at: new Date().toISOString() } : p))
+    writeDb(db)
+    return
+  }
+  const { error } = await supabase.rpc('change_nickname', { p_nick: nick })
+  if (error) throw dbError(error.message)
+}
+
+export async function adminRename(id: string, nick: string) {
+  if (!supabase) return changeNickname(id, nick)
+  const { error } = await supabase.rpc('admin_rename', { p_id: id, p_nick: nick })
+  if (error) throw dbError(error.message)
+}
+
+export async function updateProfile(userId: string, bio: string, discord: string) {
+  if (!supabase) {
+    const db = readDb()
+    db.profiles = db.profiles.map((p) => (p.id === userId ? { ...p, bio: bio.trim() || null, discord: discord.trim() || null } : p))
+    writeDb(db)
+    return
+  }
+  const { error } = await supabase.rpc('update_profile', { p_bio: bio, p_discord: discord })
+  if (error) throw dbError(error.message)
+}
+
+export async function changePassword(password: string) {
+  if (!supabase) throw new Error('В демо-режиме пароля нет')
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) {
+    if (/different from the old/i.test(error.message)) throw new Error('Новый пароль совпадает со старым')
+    throw new Error('Не удалось сменить пароль: ' + error.message)
+  }
+}
