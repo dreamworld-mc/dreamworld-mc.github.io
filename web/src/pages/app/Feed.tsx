@@ -5,6 +5,7 @@ import { addDemoNews, useNews } from '../../lib/useNews'
 import { formatDate } from '../../lib/format'
 import type { NewsPost, NewsTag } from '../../lib/types'
 import { ServerStatusCard } from '../../components/ServerStatusCard'
+import { Clamp } from '../../components/Clamp'
 import dwNews from '../../assets/brand/dw-news.webp'
 
 const TAGS: Record<NewsTag, { label: string; cls: string }> = {
@@ -89,7 +90,7 @@ function FeaturedPost({ post }: { post: NewsPost }) {
         <span className="muted small">{formatDate(post.created_at)}</span>
       </div>
       <h2 className="featured__title">{post.title}</h2>
-      <p className="featured__body">{post.body}</p>
+      <Clamp className="featured__body" text={post.body} lines={4} />
       {post.author && <div className="post-author">— {post.author.nickname}</div>}
     </article>
   )
@@ -109,7 +110,7 @@ function PostRow({ post }: { post: NewsPost }) {
           {post.pinned && <span className="tag tag--outline">Закреплено</span>}
         </div>
         <h3>{post.title}</h3>
-        <p>{post.body}</p>
+        <Clamp className="post__body" text={post.body} lines={2} />
         {post.author && <div className="post-author">— {post.author.nickname}</div>}
       </div>
     </article>

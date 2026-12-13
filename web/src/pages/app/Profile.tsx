@@ -59,10 +59,7 @@ export function Profile() {
               </div>
             ) : (
               <>
-                <p className="muted">
-                  Привяжи игровой аккаунт, чтобы подтвердить ник и получить доступ к банку, статистике и
-                  другим функциям.
-                </p>
+                <p className="muted">Подтверди ник, чтобы открыть банк и статистику.</p>
                 {code ? (
                   <div className="link-code">
                     <p>Зайди на сервер и введи в чат:</p>
@@ -80,15 +77,6 @@ export function Profile() {
                 {error && <div className="alert alert--error">{error}</div>}
               </>
             )}
-          </section>
-          <section className="panel">
-            <h2>Скоро в профиле</h2>
-            <ul className="checklist">
-              <li>Баланс и последние операции</li>
-              <li>Игровая статистика: время, смерти, добытые ресурсы</li>
-              <li>Достижения и значки</li>
-              <li>Статус и описание профиля, друзья</li>
-            </ul>
           </section>
         </div>
       </div>

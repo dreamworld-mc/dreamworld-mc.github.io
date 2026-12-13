@@ -1,32 +1,22 @@
-import { Link } from 'react-router-dom'
 import { SITE } from '../config'
 import { CopyIp } from '../components/CopyIp'
 import { ServerStatusCard } from '../components/ServerStatusCard'
-import { Icon } from '../components/Icon'
+import { Icon, type IconName } from '../components/Icon'
 import { SocialLinks } from '../components/Social'
-import { useAuth } from '../lib/auth'
 import wordmark from '../assets/brand/dreamworld.webp'
 import tagline from '../assets/brand/tagline.webp'
 
-function ModpackButton({ className = '' }: { className?: string }) {
-  const { url, label } = SITE.modpack
-  if (!url)
-    return (
-      <span className={`btn btn--primary is-soon ${className}`} aria-disabled>
-        <Icon name="download" size={18} /> {label}
-        <small>скоро</small>
-      </span>
-    )
-  return (
-    <a href={url} className={`btn btn--primary ${className}`} target="_blank" rel="noreferrer">
-      <Icon name="download" size={18} /> {label}
-    </a>
-  )
-}
+// Коротко о сервере — по приветствию из Telegram-канала
+const ABOUT: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'leaf', title: 'Почти ваниль', text: 'Пара датапаков, игра не меняется' },
+  { icon: 'heart', title: 'Добрые игроки', text: 'Здесь всегда помогут новичку' },
+  { icon: 'portal', title: 'Города игроков', text: 'Портал на спавне ведёт к ним' },
+  { icon: 'coin', title: 'Валюта — АР', text: 'Торговля между игроками' },
+]
+
+const ext = { target: '_blank', rel: 'noreferrer' }
 
 export function Landing() {
-  const { userId } = useAuth()
-
   return (
     <>
       <section className="hero">
@@ -37,22 +27,31 @@ export function Landing() {
           </h1>
           <p className="hero__desc">{SITE.description}</p>
           <div className="hero__actions">
-            <ModpackButton />
-            <CopyIp ip={SITE.serverIp} />
+            <a href={SITE.apply.url} className="btn btn--primary" {...ext}>
+              <Icon name="mail" size={18} /> Подать заявку
+            </a>
+            <a href={SITE.modpack.url} className="btn" {...ext}>
+              <Icon name="download" size={18} /> Сборка
+            </a>
           </div>
-          {SITE.modpack.mirror && (
-            <p className="hero__mirror">
-              Fabric {SITE.version} · версия {SITE.modpack.packVersion} ·{' '}
-              <a href={SITE.modpack.url} target="_blank" rel="noreferrer">
-                Modrinth
-              </a>{' '}
-              · зеркало:{' '}
-              <a href={SITE.modpack.mirror} target="_blank" rel="noreferrer">
-                Google Диске
-              </a>
-            </p>
-          )}
-          <ServerStatusCard />
+          <div className="hero__ip">
+            <CopyIp ip={SITE.serverIp} />
+            <ServerStatusCard />
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="container">
+          <div className="about">
+            {ABOUT.map((a, i) => (
+              <div key={a.title} className="about__item reveal" style={{ transitionDelay: `${i * 0.06}s` }}>
+                <Icon name={a.icon} size={27} />
+                <h3>{a.title}</h3>
+                <p>{a.text}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -74,57 +73,35 @@ export function Landing() {
 
       <section className="section">
         <div className="container">
-          <h2 className="section-title display reveal">Как начать</h2>
+          <h2 className="section-title display reveal">Как попасть</h2>
           <div className="steps">
             <div className="step reveal">
               <div className="step__n display">01</div>
-              <h3>Установи сборку</h3>
+              <h3>Подай заявку</h3>
               <p>
-                {SITE.modpack.note}. Проще всего через{' '}
-                <a href="https://modrinth.com/app" target="_blank" rel="noreferrer">
-                  Modrinth App
-                </a>{' '}
-                или Prism Launcher: импортируй сборку и запусти.
+                <a href={SITE.apply.url} {...ext}>
+                  {SITE.apply.hint}
+                </a>
               </p>
             </div>
             <div className="step reveal">
               <div className="step__n display">02</div>
-              <h3>Зайди на сервер</h3>
+              <h3>Установи сборку</h3>
               <p>
-                Сетевая игра → Добавить сервер → адрес <b className="ip-inline">{SITE.serverIp}</b>
+                {SITE.loader} {SITE.version} ·{' '}
+                <a href={SITE.modpack.url} {...ext}>
+                  Modrinth
+                </a>{' '}
+                ·{' '}
+                <a href={SITE.modpack.mirror} {...ext}>
+                  Google Диск
+                </a>
               </p>
             </div>
             <div className="step reveal">
               <div className="step__n display">03</div>
-              <h3>Зарегистрируйся на сайте</h3>
-              <p>Откроется кабинет игрока: новости, банк, карта Ада, мессенджер и статистика.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <div className="cta reveal">
-            <div className="cta__text">
-              <h2 className="display">Кабинет игрока</h2>
-              <p>Лента новостей, банк, карта дорог Ада, мессенджер и статистика — после входа на сайт.</p>
-            </div>
-            <div className="cta__actions">
-              {userId ? (
-                <Link to="/app" className="btn btn--primary">
-                  Открыть кабинет
-                </Link>
-              ) : (
-                <>
-                  <Link to="/register" className="btn btn--primary">
-                    Регистрация
-                  </Link>
-                  <Link to="/login" className="btn">
-                    Войти
-                  </Link>
-                </>
-              )}
+              <h3>Заходи в игру</h3>
+              <p>Пройди через портал на спавне и загляни в города</p>
             </div>
           </div>
         </div>
@@ -136,6 +113,12 @@ export function Landing() {
           <div className="socials reveal">
             <SocialLinks big />
           </div>
+          <p className="contact reveal">
+            Остались вопросы? Пиши{' '}
+            <a href={SITE.contact.url} {...ext}>
+              {SITE.contact.label}
+            </a>
+          </p>
         </div>
       </section>
     </>

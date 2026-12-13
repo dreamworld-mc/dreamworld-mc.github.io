@@ -20,8 +20,16 @@ export interface RuleSection {
 }
 
 export const RULES_TITLE = 'Конституция сервера'
-export const RULES_LEAD =
-  'Официальные правила DreamWorld. Играя на сервере, ты соглашаешься с ними. Конституция не окончательная и будет дополняться со временем.'
+export const RULES_LEAD = 'Играя на сервере, ты соглашаешься с этими правилами.'
+
+// Самое главное — коротко, для блока сверху
+export const RULES_SUMMARY: { icon: IconName; text: string; ok?: boolean }[] = [
+  { icon: 'ban', text: 'Никаких читов и XRay' },
+  { icon: 'shield', text: 'Нельзя грифить и воровать' },
+  { icon: 'home', text: 'Спавн 200×200 — только с разрешения' },
+  { icon: 'pick', text: 'Без Freecam, Fullbright и дюпов' },
+  { icon: 'coin', text: 'Валюта сервера — АР', ok: true },
+]
 
 export const RULES: RuleSection[] = [
   {

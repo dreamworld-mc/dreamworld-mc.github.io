@@ -76,7 +76,7 @@ export function AppLayout() {
       </header>
 
       <main className="shell__main">
-        {isDemo && <div className="demo-note">Демо-режим: данные не сохраняются, база ещё не подключена.</div>}
+        {isDemo && <div className="demo-note">Демо-режим</div>}
         <div key={location.pathname} className="route">
           <Outlet />
         </div>

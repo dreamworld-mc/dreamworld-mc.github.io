@@ -1,29 +1,36 @@
-import { RULES, RULES_FOOTNOTE, RULES_LEAD, RULES_TITLE } from '../data/rules'
+import { RULES, RULES_FOOTNOTE, RULES_LEAD, RULES_SUMMARY, RULES_TITLE } from '../data/rules'
 import { Icon } from '../components/Icon'
 
 export function Rules() {
   return (
-    <div className="container page">
+    <div className="container page rules-page">
       <h1 className="page-title display">{RULES_TITLE}</h1>
       <p className="lead">{RULES_LEAD}</p>
 
-      <div className="rules">
-        <nav className="rules__toc">
-          {RULES.map((s, i) => (
-            <a key={s.id} href={`#${s.id}`}>
-              <span className="rules__toc-n">{i + 1}</span> {s.title}
-            </a>
+      <div className="rules-summary reveal">
+        <span className="rules-summary__title">Главное</span>
+        <ul>
+          {RULES_SUMMARY.map((r) => (
+            <li key={r.text} className={r.ok ? 'is-ok' : ''}>
+              <Icon name={r.icon} size={18} />
+              {r.text}
+            </li>
           ))}
-        </nav>
-        <div className="stack">
-          {RULES.map((s, i) => (
-            <section key={s.id} id={s.id} className="panel rules__section reveal">
-              <h2 className="rules__heading">
-                <Icon name={s.icon} size={20} />
-                <span>
-                  <span className="rules__heading-n">{i + 1}.</span> {s.title}
-                </span>
-              </h2>
+        </ul>
+      </div>
+
+      <div className="rules-acc">
+        {RULES.map((s, i) => (
+          <details key={s.id} id={s.id} className="rules-acc__item reveal">
+            <summary>
+              <span className="rules-acc__n display">{i + 1}</span>
+              <span className="rules-acc__title">{s.title}</span>
+              <span className="rules-acc__count">{s.rules.length}</span>
+              <span className="rules-acc__chev" aria-hidden>
+                ›
+              </span>
+            </summary>
+            <div className="rules-acc__body">
               <ol className="rules__list">
                 {s.rules.map((r) => (
                   <li key={r.id} id={`rule-${r.id}`} className={r.id.split('.').length > 2 ? 'is-sub' : ''}>
@@ -54,11 +61,11 @@ export function Rules() {
                   </ul>
                 </div>
               )}
-            </section>
-          ))}
-          <p className="rules__footnote">{RULES_FOOTNOTE}</p>
-        </div>
+            </div>
+          </details>
+        ))}
       </div>
+      <p className="rules__footnote reveal">{RULES_FOOTNOTE}</p>
     </div>
   )
 }
