@@ -306,6 +306,50 @@ end;
 $$;
 grant execute on function public.admin_telegram_unbind_group() to authenticated;
 
+-- Проверка бота: спрашиваем у Telegram, доходят ли до нас сообщения (ответ — в admin_telegram_check_result)
+create or replace function public.admin_telegram_check()
+returns void
+language plpgsql
+security definer set search_path = public, private
+as $$
+declare
+  token text := (select value from private.settings where key = 'telegram_token');
+  req bigint;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if token is null then raise exception 'no token'; end if;
+  select net.http_post(
+    url := 'https://api.telegram.org/bot' || token || '/getWebhookInfo',
+    body := '{}'::jsonb,
+    headers := '{"Content-Type": "application/json"}'::jsonb
+  ) into req;
+  insert into private.settings (key, value) values ('telegram_check_request', req::text)
+  on conflict (key) do update set value = excluded.value;
+end;
+$$;
+grant execute on function public.admin_telegram_check() to authenticated;
+
+create or replace function public.admin_telegram_check_result()
+returns jsonb
+language plpgsql
+security definer set search_path = public, private
+as $$
+declare
+  req bigint := (select value::bigint from private.settings where key = 'telegram_check_request');
+  res record;
+  admin_linked boolean;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  admin_linked := exists (select 1 from public.telegram_links where profile_id = auth.uid());
+  select status_code, content, error_msg into res from net._http_response where id = req;
+  if not found then return jsonb_build_object('state', 'waiting', 'admin_linked', admin_linked); end if;
+  return jsonb_build_object('state', 'done', 'admin_linked', admin_linked,
+    'info', case when res.status_code = 200 then (res.content::jsonb)->'result' end,
+    'error', case when res.status_code <> 200 then coalesce(res.content, res.error_msg) end);
+end;
+$$;
+grant execute on function public.admin_telegram_check_result() to authenticated;
+
 -- Текст приветствия бота
 create or replace function public.admin_get_setting(p_key text)
 returns text

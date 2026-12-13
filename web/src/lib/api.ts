@@ -499,6 +499,27 @@ export async function adminTelegramStatus(): Promise<{
   return data
 }
 
+export interface TelegramCheck {
+  state: 'waiting' | 'done'
+  admin_linked: boolean
+  info?: { url: string; pending_update_count: number; last_error_message?: string; last_error_date?: number }
+  error?: string
+}
+
+/** Спрашивает у Telegram, доходят ли сообщения до функции бота */
+export async function adminTelegramCheck(): Promise<TelegramCheck> {
+  if (!supabase) return { state: 'done', admin_linked: false }
+  const { error } = await supabase.rpc('admin_telegram_check')
+  if (error) throw new Error(error.message)
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 1000))
+    const { data, error: e2 } = await supabase.rpc('admin_telegram_check_result')
+    if (e2) throw new Error(e2.message)
+    if ((data as TelegramCheck).state === 'done') return data as TelegramCheck
+  }
+  return { state: 'waiting', admin_linked: true }
+}
+
 export async function adminTelegramUnbindGroup() {
   if (!supabase) return
   const { error } = await supabase.rpc('admin_telegram_unbind_group')

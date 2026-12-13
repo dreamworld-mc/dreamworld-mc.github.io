@@ -16,6 +16,7 @@ import {
   adminTelegramStatus,
   adminGetSetting,
   adminTelegramUnbindGroup,
+  adminTelegramCheck,
   setRole,
   adminRename,
   banPlayer,
@@ -683,6 +684,49 @@ function TelegramSettings() {
     }
   }
 
+  const [report, setReport] = useState<{ ok: boolean; text: string }[] | null>(null)
+  const check = async () => {
+    setBusy(true)
+    setReport(null)
+    try {
+      const r = await adminTelegramCheck()
+      const lines: { ok: boolean; text: string }[] = []
+      const info = r.info
+      if (r.state === 'waiting') lines.push({ ok: false, text: 'Telegram не ответил за 10 секунд. Попробуй ещё раз.' })
+      else if (r.error || !info) lines.push({ ok: false, text: 'Telegram не принял токен. Возьми новый в @BotFather и нажми «Переподключить».' })
+      else {
+        if (!info.url) lines.push({ ok: false, text: 'У бота не задан адрес для сообщений. Вставь токен и нажми «Переподключить».' })
+        else if (!info.url.includes('/functions/v1/telegram-bot'))
+          lines.push({ ok: false, text: 'Бот всё ещё подключён к другому сервису (например, Livegram). Отключи его там, затем нажми «Переподключить».' })
+        else lines.push({ ok: true, text: 'Бот подключён к сайту' })
+        const err = info.last_error_message
+        const recent = info.last_error_date && Date.now() / 1000 - info.last_error_date < 3600
+        if (err && recent) {
+          const hint = /401/.test(err)
+            ? 'В Supabase у функции telegram-bot выключи «Verify JWT» (Edge Functions → telegram-bot → Details).'
+            : /404/.test(err)
+              ? 'Функция telegram-bot не найдена: проверь, что она создана и называется именно так.'
+              : /500|502|503/.test(err)
+                ? 'Функция падает с ошибкой: выполни 0004_telegram.sql заново и заново вставь код функции.'
+                : ''
+          lines.push({ ok: false, text: `Последняя ошибка: «${err}». ${hint}` })
+        } else if (info.url) lines.push({ ok: true, text: 'Сообщения доходят без ошибок' })
+        if (info.pending_update_count > 0)
+          lines.push({ ok: false, text: `Сообщений ждут доставки: ${info.pending_update_count}` })
+      }
+      lines.push(
+        r.admin_linked
+          ? { ok: true, text: 'Твой Telegram подключён в профиле' }
+          : { ok: false, text: 'Твой Telegram не подключён: Профиль → Уведомления → Подключить. Без этого /bind не сработает.' },
+      )
+      setReport(lines)
+    } catch (e) {
+      setReport([{ ok: false, text: (e as Error).message }])
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const saveWelcome = async () => {
     setBusy(true)
     setMsg(null)
@@ -766,7 +810,21 @@ function TelegramSettings() {
         <button className="btn btn--small" disabled={busy || welcome === savedWelcome} onClick={saveWelcome}>
           Сохранить приветствие
         </button>
+        {connected && (
+          <button className="btn btn--small" disabled={busy} onClick={check}>
+            Проверить бота
+          </button>
+        )}
       </div>
+      {report && (
+        <ul className="check-list">
+          {report.map((l) => (
+            <li key={l.text} className={l.ok ? 'is-ok' : 'is-bad'}>
+              {l.text}
+            </li>
+          ))}
+        </ul>
+      )}
       {msg && <div className={`alert ${msg.ok ? 'alert--ok' : 'alert--error'}`}>{msg.text}</div>}
     </section>
   )

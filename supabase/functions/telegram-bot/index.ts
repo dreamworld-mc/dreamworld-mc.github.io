@@ -139,15 +139,17 @@ Deno.serve(async (req) => {
       }
       if (text === '/bind' || text === '/unbind') {
         const bind = text === '/bind'
-        const { data: ok } = await db.rpc(bind ? 'bot_set_group' : 'bot_unset_group', {
+        const { data: ok, error: err } = await db.rpc(bind ? 'bot_set_group' : 'bot_unset_group', {
           p_chat: chat,
           p_from: msg.from?.id ?? 0,
           ...(bind ? { p_title: msg.chat.title ?? 'Группа' } : {}),
         })
         await note(
           msg,
-          !ok
-            ? 'Это может сделать только администратор сайта, подключивший Telegram в профиле.'
+          err
+            ? '⚠️ База сайта не обновлена: выполни файл 0004_telegram.sql в Supabase ещё раз.'
+            : !ok
+            ? 'Это может сделать только администратор сайта. Подключи Telegram на сайте: Профиль → Уведомления → Подключить, и отправь /bind ещё раз.'
             : bind
               ? '✅ Группа подключена. Сюда будут приходить заявки и сообщения боту.\n\nЧтобы ответить человеку или задать вопрос по заявке — ответь (reply) на сообщение бота.'
               : '🔕 Группа отключена. Уведомления снова пойдут администраторам в личку.',
