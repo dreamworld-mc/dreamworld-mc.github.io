@@ -1,34 +1,12 @@
-import { useEffect, useState } from 'react'
 import { useAuth } from '../../lib/auth'
-import { supabase } from '../../lib/supabase'
 import { formatDate } from '../../lib/format'
+import { LinkCode } from '../../components/LinkCode'
 
 const ROLE_LABEL = { player: 'Игрок', moderator: 'Модератор', admin: 'Администратор' }
 
 export function Profile() {
-  const { profile, signOut, refreshProfile } = useAuth()
-  const [code, setCode] = useState<{ code: string; expires_at: string } | null>(null)
-  const [error, setError] = useState('')
-
-  // пока игрок не привязан — периодически проверяем, не ввёл ли он код в игре
-  useEffect(() => {
-    if (!code || profile?.minecraft_uuid) return
-    const t = setInterval(refreshProfile, 5000)
-    return () => clearInterval(t)
-  }, [code, profile?.minecraft_uuid, refreshProfile])
-
+  const { profile, signOut } = useAuth()
   if (!profile) return <div className="app-page muted">Профиль не найден.</div>
-
-  const getCode = async () => {
-    setError('')
-    if (!supabase) {
-      // демо: просто показываем пример кода
-      return setCode({ code: 'DEMO42', expires_at: new Date(Date.now() + 600_000).toISOString() })
-    }
-    const { data, error } = await supabase.rpc('create_link_code')
-    if (error) return setError(error.message)
-    setCode(Array.isArray(data) ? data[0] : data)
-  }
 
   return (
     <div className="app-page">
@@ -59,22 +37,11 @@ export function Profile() {
               </div>
             ) : (
               <>
-                <p className="muted">Подтверди ник, чтобы открыть банк и статистику.</p>
-                {code ? (
-                  <div className="link-code">
-                    <p>Зайди на сервер и введи в чат:</p>
-                    <code className="link-code__cmd">/link {code.code}</code>
-                    <p className="muted small">
-                      Код действует до {new Date(code.expires_at).toLocaleTimeString('ru-RU')}. Страница обновится
-                      сама.
-                    </p>
-                  </div>
-                ) : (
-                  <button className="btn btn--primary" onClick={getCode}>
-                    Получить код привязки
-                  </button>
-                )}
-                {error && <div className="alert alert--error">{error}</div>}
+                <p className="muted">
+                  Подтверди, что это твой ник: получи код и введи его в игре. После этого банк и статистика
+                  будут синхронизироваться с сервером.
+                </p>
+                <LinkCode />
               </>
             )}
           </section>

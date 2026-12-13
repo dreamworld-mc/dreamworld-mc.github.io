@@ -7,13 +7,16 @@ export function Footer() {
   return (
     <footer className="footer">
       <div className="container footer__inner">
-        <div>
+        <div className="footer__brand">
           <img src={wordmark} alt={SITE.name} className="footer__logo" />
-          <p className="muted">{SITE.tagline}</p>
+          <p>{SITE.tagline}</p>
         </div>
-        <div className="footer__links">
+        <nav className="footer__nav">
           <Link to="/rules">Правила</Link>
+          <Link to="/register">Подать заявку</Link>
           <Link to="/login">Вход</Link>
+        </nav>
+        <div className="footer__social">
           <SocialLinks />
         </div>
         <p className="footer__note">

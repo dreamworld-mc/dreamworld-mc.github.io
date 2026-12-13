@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import { supabase, isDemo } from './supabase'
+import { demo, nickToEmail, nicknameTaken, submitApplication, type ApplicationInput } from './api'
 import type { Profile } from './types'
 
 interface AuthState {
@@ -8,34 +9,31 @@ interface AuthState {
   profile: Profile | null
   loading: boolean
   refreshProfile: () => Promise<void>
+  signIn: (nickname: string, password: string) => Promise<void>
+  /** Регистрация = подача заявки */
+  signUp: (nickname: string, password: string, application: ApplicationInput) => Promise<void>
   signOut: () => Promise<void>
-  /** Только в демо-режиме: войти под тестовым игроком */
-  demoSignIn: (nickname: string) => void
 }
 
 const AuthContext = createContext<AuthState | null>(null)
 const DEMO_KEY = 'dw-demo-user'
 
-function demoProfile(nickname: string): Profile {
-  return {
-    id: 'demo',
-    nickname,
-    role: 'admin',
-    minecraft_uuid: null,
-    linked_at: null,
-    created_at: new Date().toISOString(),
-  }
+function readDemoSession() {
+  if (!isDemo) return null
+  const id = localStorage.getItem(DEMO_KEY)
+  return id ? demo.getProfile(id) : null
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [userId, setUserId] = useState<string | null>(() => (isDemo && localStorage.getItem(DEMO_KEY) ? 'demo' : null))
-  const [profile, setProfile] = useState<Profile | null>(() => {
-    const nick = isDemo ? localStorage.getItem(DEMO_KEY) : null
-    return nick ? demoProfile(nick) : null
-  })
+  const [profile, setProfile] = useState<Profile | null>(readDemoSession)
+  const [userId, setUserId] = useState<string | null>(() => profile?.id ?? null)
   const [loading, setLoading] = useState(!isDemo)
 
   const loadProfile = useCallback(async (id: string | undefined) => {
+    if (isDemo) {
+      setProfile(id ? demo.getProfile(id) : null)
+      return
+    }
     if (!supabase || !id) {
       setProfile(null)
       return
@@ -59,11 +57,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
 
+  const demoEnter = (p: Profile) => {
+    localStorage.setItem(DEMO_KEY, p.id)
+    setUserId(p.id)
+    setProfile(p)
+  }
+
   const value: AuthState = {
     userId,
     profile,
     loading,
     refreshProfile: () => loadProfile(userId ?? undefined),
+
+    signIn: async (nickname, password) => {
+      if (isDemo) {
+        const p = demo.findProfile(nickname)
+        if (!p) throw new Error('Игрок с таким ником не найден. Сначала подай заявку.')
+        return demoEnter(p)
+      }
+      const { error } = await supabase!.auth.signInWithPassword({ email: nickToEmail(nickname), password })
+      if (error) throw new Error('Неверный ник или пароль')
+    },
+
+    signUp: async (nickname, password, application) => {
+      if (await nicknameTaken(nickname)) throw new Error('Этот ник уже зарегистрирован. Если это ты — просто войди.')
+      if (isDemo) {
+        const p = demo.createProfile(nickname)
+        await submitApplication(p.id, application)
+        return demoEnter(demo.getProfile(p.id)!)
+      }
+      const { data, error } = await supabase!.auth.signUp({
+        email: nickToEmail(nickname),
+        password,
+        options: { data: { nickname } },
+      })
+      if (error) throw new Error(error.message)
+      if (!data.session || !data.user) {
+        throw new Error('Регистрация требует подтверждения почты. Отключи его в настройках Supabase (см. README).')
+      }
+      await submitApplication(data.user.id, application)
+      await loadProfile(data.user.id)
+    },
+
     signOut: async () => {
       if (isDemo) {
         localStorage.removeItem(DEMO_KEY)
@@ -72,11 +107,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       await supabase?.auth.signOut()
-    },
-    demoSignIn: (nickname) => {
-      localStorage.setItem(DEMO_KEY, nickname)
-      setUserId('demo')
-      setProfile(demoProfile(nickname))
     },
   }
 

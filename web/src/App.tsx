@@ -8,6 +8,7 @@ import { Login, Register } from './pages/Auth'
 import { NotFound } from './pages/NotFound'
 import { Feed } from './pages/app/Feed'
 import { Profile } from './pages/app/Profile'
+import { Admin } from './pages/app/Admin'
 import { Bank, Messenger, NetherMap, Stats } from './pages/app/Placeholders'
 
 export default function App() {
@@ -31,6 +32,7 @@ export default function App() {
             <Route path="messenger" element={<Messenger />} />
             <Route path="stats" element={<Stats />} />
             <Route path="profile" element={<Profile />} />
+            <Route path="admin" element={<Admin />} />
           </Route>
         </Routes>
       </BrowserRouter>

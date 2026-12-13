@@ -6,6 +6,7 @@ import { isDemo } from '../lib/supabase'
 import { headUrl } from '../lib/format'
 import { Icon, type IconName } from './Icon'
 import { useReveal } from '../lib/useReveal'
+import { ApplicationGate, LinkGate } from '../pages/app/Gate'
 import dwLogo from '../assets/brand/dw.webp'
 
 const NAV: { to: string; label: string; short: string; icon: IconName; end?: boolean }[] = [
@@ -16,6 +17,8 @@ const NAV: { to: string; label: string; short: string; icon: IconName; end?: boo
   { to: '/app/stats', label: 'Статистика', short: 'Стата', icon: 'chart' },
   { to: '/app/profile', label: 'Профиль', short: 'Профиль', icon: 'user' },
 ]
+
+const ADMIN = { to: '/app/admin', label: 'Админ-панель', short: 'Админ', icon: 'shield' as IconName }
 
 const ROLE_LABEL = { player: 'Игрок', moderator: 'Модератор', admin: 'Администратор' }
 
@@ -30,6 +33,13 @@ export function AppLayout() {
 
   if (loading) return <div className="app-loading">Загрузка…</div>
   if (!userId) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!profile) return <div className="app-loading">Загрузка…</div>
+
+  // Кабинет открывается только после одобрения заявки (и привязки к игре, когда она включена)
+  if (profile.status !== 'approved') return <ApplicationGate />
+  if (SITE.requireLink && !profile.minecraft_uuid && profile.role !== 'admin') return <LinkGate />
+
+  const nav: typeof NAV = profile.role === 'admin' ? [...NAV, ADMIN] : NAV
 
   return (
     <div className="shell">
@@ -39,7 +49,7 @@ export function AppLayout() {
           <span>{SITE.name}</span>
         </Link>
         <nav className="sidebar__nav">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `sidebar__link ${isActive ? 'is-active' : ''}`}>
               <Icon name={n.icon} size={18} />
               {n.label}
@@ -47,15 +57,13 @@ export function AppLayout() {
           ))}
         </nav>
         <div className="sidebar__bottom">
-          {profile && (
-            <Link to="/app/profile" className="sidebar__user">
-              <img src={headUrl(profile.nickname, 64)} alt="" width={36} height={36} />
-              <span>
-                <b>{profile.nickname}</b>
-                <small>{ROLE_LABEL[profile.role]}</small>
-              </span>
-            </Link>
-          )}
+          <Link to="/app/profile" className="sidebar__user">
+            <img src={headUrl(profile.nickname, 64)} alt="" width={36} height={36} />
+            <span>
+              <b>{profile.nickname}</b>
+              <small>{ROLE_LABEL[profile.role]}</small>
+            </span>
+          </Link>
           <button className="sidebar__link sidebar__logout" onClick={signOut}>
             <Icon name="logout" size={18} />
             Выйти
@@ -83,7 +91,7 @@ export function AppLayout() {
       </main>
 
       <nav className="tabbar">
-        {NAV.map((n) => (
+        {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `tabbar__item ${isActive ? 'is-active' : ''}`}>
             <Icon name={n.icon} size={20} />
             <span>{n.short}</span>

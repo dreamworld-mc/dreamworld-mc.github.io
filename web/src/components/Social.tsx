@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 export function SocialLinks({ big }: { big?: boolean }) {
   const items = [
     { href: SITE.links.discord, icon: 'discord' as const, label: 'Discord', brand: '#5865F2', sub: 'Общение и ивенты' },
-    { href: SITE.links.telegram, icon: 'telegram' as const, label: 'Telegram', brand: '#26A5E4', sub: 'Новости и заявки' },
+    { href: SITE.links.telegram, icon: 'telegram' as const, label: 'Telegram', brand: '#26A5E4', sub: 'Новости и скриншоты' },
   ].filter((i) => i.href)
   return (
     <>
