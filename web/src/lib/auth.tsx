@@ -91,7 +91,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         password,
         options: { data: { nickname } },
       })
-      if (error) throw new Error(error.message)
+      if (error) {
+        if (/already registered|already exists/i.test(error.message)) throw new Error('Этот ник уже зарегистрирован. Если это ты — просто войди.')
+        if (/rate limit/i.test(error.message)) throw new Error('Слишком много попыток. Подожди немного и попробуй снова.')
+        throw new Error('Не удалось зарегистрироваться: ' + error.message)
+      }
       if (!data.session || !data.user) {
         throw new Error('Регистрация требует подтверждения почты. Отключи его в настройках Supabase (см. README).')
       }

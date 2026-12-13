@@ -33,8 +33,9 @@ jobs:
         env:
           BASE_PATH: /
           # Ключи Supabase задаются в Settings → Secrets and variables → Actions → Variables
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Адрес и публичный ключ Supabase (они видны всем на сайте, это нормально)
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://vbiqlefveihyqesfctrk.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_a2zVo3uW5vzM2G8_u3FloA_zUNEFKCh' }}
       # GitHub Pages не знает про маршруты React: отдаём index.html и для «несуществующих» страниц
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
