@@ -16,6 +16,9 @@ alter table public.profiles
   add column if not exists status text not null default 'pending'
   check (status in ('pending', 'approved', 'rejected', 'banned'));
 
+-- Причина блокировки — её видит заблокированный игрок
+alter table public.profiles add column if not exists ban_reason text;
+
 -- Ник администратора: получает роль admin и статус approved сразу при регистрации
 create or replace function public.handle_new_user()
 returns trigger
@@ -101,9 +104,9 @@ $$;
 create table if not exists public.applications (
   id              uuid primary key default gen_random_uuid(),
   profile_id      uuid not null unique references public.profiles (id) on delete cascade,
-  plans           text not null check (char_length(plans) between 10 and 2000),
-  about           text not null check (char_length(about) between 10 and 2000),
-  screenshots     text[] not null default '{}',
+  plans           text not null check (char_length(plans) between 10 and 4000),
+  about           text not null check (char_length(about) between 10 and 4000),
+  attachments     text[] not null default '{}',  -- ссылки на скриншоты и видео (до 10)
   status          text not null default 'pending' check (status in ('pending', 'question', 'approved', 'rejected')),
   reviewed_at     timestamptz,
   player_seen_at  timestamptz not null default now(),  -- когда игрок последний раз открывал переписку
@@ -125,7 +128,7 @@ create table if not exists public.application_messages (
   application_id  uuid not null references public.applications (id) on delete cascade,
   author_id       uuid references public.profiles (id) on delete set null,
   from_admin      boolean not null,
-  body            text not null check (char_length(body) between 1 and 2000),
+  body            text not null check (char_length(body) between 1 and 4000),
   created_at      timestamptz not null default now()
 );
 create index if not exists application_messages_app on public.application_messages (application_id, created_at);
@@ -140,7 +143,7 @@ create policy "participants can read" on public.application_messages
   );
 
 -- Отправить или обновить свою заявку (после отклонения — отправить снова)
-create or replace function public.submit_application(p_plans text, p_about text, p_screenshots text[] default '{}')
+create or replace function public.submit_application(p_plans text, p_about text, p_attachments text[] default '{}')
 returns void
 language plpgsql
 security definer set search_path = public, private
@@ -156,12 +159,12 @@ begin
 
   existed := exists (select 1 from public.applications where profile_id = auth.uid());
 
-  insert into public.applications (profile_id, plans, about, screenshots)
-  values (auth.uid(), p_plans, p_about, coalesce(p_screenshots[1:3], '{}'))
+  insert into public.applications (profile_id, plans, about, attachments)
+  values (auth.uid(), p_plans, p_about, coalesce(p_attachments[1:10], '{}'))
   on conflict (profile_id) do update
     set plans = excluded.plans,
         about = excluded.about,
-        screenshots = excluded.screenshots,
+        attachments = excluded.attachments,
         status = 'pending',
         reviewed_at = null,
         updated_at = now();
@@ -174,9 +177,9 @@ begin
     jsonb_build_array(
       jsonb_build_object('name', 'Откуда узнал и планы', 'value', left(p_plans, 1000)),
       jsonb_build_object('name', 'О себе', 'value', left(p_about, 1000)),
-      jsonb_build_object('name', 'Скриншоты', 'value', coalesce(array_length(p_screenshots, 1), 0)::text)
+      jsonb_build_object('name', 'Вложения', 'value', coalesce(array_length(p_attachments, 1), 0)::text)
     ),
-    p_screenshots[1]
+    (select u from unnest(p_attachments) u where u !~* '\.(mp4|webm|mov)$' limit 1)
   ));
 end;
 $$;
@@ -245,9 +248,16 @@ language plpgsql
 security definer set search_path = public
 as $$
 declare
-  pid uuid;
+  app public.applications;
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
+  select * into app from public.applications where id = p_id;
+  if app.id is null then raise exception 'not found'; end if;
+  -- одобренную заявку не трогаем (для этого есть блокировка игрока);
+  -- отклонённую можно одобрить, если передумал
+  if app.status = 'approved' then raise exception 'already approved'; end if;
+  if app.status = 'rejected' and not p_approve then raise exception 'already rejected'; end if;
+
   if coalesce(trim(p_message), '') <> '' then
     insert into public.application_messages (application_id, author_id, from_admin, body)
     values (p_id, auth.uid(), true, trim(p_message));
@@ -256,17 +266,33 @@ begin
      set status = case when p_approve then 'approved' else 'rejected' end,
          reviewed_at = now(),
          updated_at = now()
-   where id = p_id
-   returning profile_id into pid;
+   where id = p_id;
   update public.profiles
      set status = case when p_approve then 'approved' else 'rejected' end
-   where id = pid and status <> 'banned';
+   where id = app.profile_id and status <> 'banned';
 end;
 $$;
 grant execute on function public.review_application(uuid, boolean, text) to authenticated;
 
--- Роль и статус игрока (только админ, себя изменить нельзя — чтобы не потерять доступ)
-create or replace function public.admin_update_player(p_id uuid, p_role text default null, p_status text default null)
+-- Роль игрока: только для принятых игроков, себя изменить нельзя (чтобы не потерять доступ)
+create or replace function public.admin_set_role(p_id uuid, p_role text)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if p_id = auth.uid() then raise exception 'cannot change yourself'; end if;
+  if p_role not in ('player', 'moderator', 'admin') then raise exception 'bad role'; end if;
+  update public.profiles set role = p_role where id = p_id and status = 'approved';
+  if not found then raise exception 'only approved players'; end if;
+end;
+$$;
+grant execute on function public.admin_set_role(uuid, text) to authenticated;
+
+-- Блокировка: только принятых игроков (заявку на рассмотрении нужно отклонить, а не банить).
+-- При блокировке роль сбрасывается до «игрока».
+create or replace function public.admin_ban(p_id uuid, p_reason text default null)
 returns void
 language plpgsql
 security definer set search_path = public
@@ -275,12 +301,25 @@ begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
   if p_id = auth.uid() then raise exception 'cannot change yourself'; end if;
   update public.profiles
-     set role = coalesce(p_role, role),
-         status = coalesce(p_status, status)
-   where id = p_id;
+     set status = 'banned', role = 'player', ban_reason = nullif(trim(p_reason), '')
+   where id = p_id and status = 'approved';
+  if not found then raise exception 'only approved players'; end if;
 end;
 $$;
-grant execute on function public.admin_update_player(uuid, text, text) to authenticated;
+grant execute on function public.admin_ban(uuid, text) to authenticated;
+
+create or replace function public.admin_unban(p_id uuid)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  update public.profiles set status = 'approved', ban_reason = null where id = p_id and status = 'banned';
+  if not found then raise exception 'not banned'; end if;
+end;
+$$;
+grant execute on function public.admin_unban(uuid) to authenticated;
 
 -- Настройки: админ может записать значение и узнать, какие ключи заданы (сами значения не отдаются)
 create or replace function public.admin_set_setting(p_key text, p_value text)
@@ -328,13 +367,14 @@ end;
 $$;
 grant execute on function public.admin_test_webhook() to authenticated;
 
--- ---------- Скриншоты построек ----------
+-- ---------- Скриншоты и видео к заявкам (до 50 МБ на файл) ----------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('screenshots', 'screenshots', true, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+values ('attachments', 'attachments', true, 52428800,
+        array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'])
 on conflict (id) do nothing;
 
--- Загружать можно только в свою папку: screenshots/<id пользователя>/...
-drop policy if exists "upload own screenshots" on storage.objects;
-create policy "upload own screenshots" on storage.objects
+-- Загружать можно только в свою папку: attachments/<id пользователя>/...
+drop policy if exists "upload own attachments" on storage.objects;
+create policy "upload own attachments" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'screenshots' and (storage.foldername(name))[1] = auth.uid()::text);
+  with check (bucket_id = 'attachments' and (storage.foldername(name))[1] = auth.uid()::text);

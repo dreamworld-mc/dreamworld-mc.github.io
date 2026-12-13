@@ -30,7 +30,7 @@ interface DemoDb {
   settings: Record<string, string>
 }
 
-const DB_KEY = 'dw-demo-db-v2'
+const DB_KEY = 'dw-demo-db-v3'
 const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
 
 function seed(): DemoDb {
@@ -48,7 +48,7 @@ function seed(): DemoDb {
     profile_id: nick.toLowerCase(),
     plans,
     about,
-    screenshots: [],
+    attachments: [],
     status: 'pending',
     reviewed_at: null,
     player_seen_at: day(ago),
@@ -58,7 +58,9 @@ function seed(): DemoDb {
   return {
     profiles: [
       p(OWNER_NICK, 'admin', 'approved', 30),
-      p('Steve', 'player', 'approved', 20),
+      p('Steve', 'moderator', 'approved', 20),
+      p('Notch_Fan', 'player', 'approved', 12),
+      { ...p('Griefer228', 'player', 'banned', 9), ban_reason: 'Гриф чужого дома на спавне' },
       p('Alex_Builder', 'player', 'pending', 1),
       p('KotNaKryshe', 'player', 'pending', 0),
     ],
@@ -155,15 +157,27 @@ export async function nicknameTaken(nick: string) {
   return Boolean(data)
 }
 
-async function uploadScreens(userId: string, files: File[]) {
-  if (!supabase) return Promise.all(files.slice(0, 3).map((f) => fileToSmallDataUrl(f)))
+export const MAX_ATTACHMENTS = 10
+export const MAX_IMAGE_MB = 10
+export const MAX_VIDEO_MB = 50
+
+/** Ссылка ведёт на видео? (по расширению; в демо видео помечены #video) */
+export const isVideoUrl = (url: string) => /\.(mp4|webm|mov)(\?|$)/i.test(url) || url.endsWith('#video')
+
+async function uploadAttachments(userId: string, files: File[]) {
+  if (!supabase) {
+    // демо: фото сохраняем уменьшенными, видео — только до перезагрузки страницы
+    return Promise.all(
+      files.map((f) => (f.type.startsWith('video/') ? Promise.resolve(URL.createObjectURL(f) + '#video') : fileToSmallDataUrl(f))),
+    )
+  }
   const urls: string[] = []
-  for (const [i, f] of files.slice(0, 3).entries()) {
-    const ext = f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg'
+  for (const [i, f] of files.entries()) {
+    const ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
     const path = `${userId}/${Date.now()}-${i}.${ext}`
-    const { error } = await supabase.storage.from('screenshots').upload(path, f, { contentType: f.type })
-    if (error) throw new Error('Не удалось загрузить скриншот: ' + error.message)
-    urls.push(supabase.storage.from('screenshots').getPublicUrl(path).data.publicUrl)
+    const { error } = await supabase.storage.from('attachments').upload(path, f, { contentType: f.type })
+    if (error) throw new Error(`Не удалось загрузить «${f.name}»: ${error.message}`)
+    urls.push(supabase.storage.from('attachments').getPublicUrl(path).data.publicUrl)
   }
   return urls
 }
@@ -171,7 +185,7 @@ async function uploadScreens(userId: string, files: File[]) {
 /** Отправить (или повторно отправить) заявку от вошедшего игрока */
 export async function submitApplication(userId: string, input: ApplicationInput) {
   const keep = input.keep ?? []
-  const screenshots = [...keep, ...(await uploadScreens(userId, input.files.slice(0, 3 - keep.length)))]
+  const attachments = [...keep, ...(await uploadAttachments(userId, input.files.slice(0, MAX_ATTACHMENTS - keep.length)))]
   if (!supabase) {
     const db = readDb()
     const now = new Date().toISOString()
@@ -181,7 +195,7 @@ export async function submitApplication(userId: string, input: ApplicationInput)
       profile_id: userId,
       plans: input.plans,
       about: input.about,
-      screenshots,
+      attachments,
       status: 'pending',
       reviewed_at: null,
       player_seen_at: now,
@@ -196,7 +210,7 @@ export async function submitApplication(userId: string, input: ApplicationInput)
   const { error } = await supabase.rpc('submit_application', {
     p_plans: input.plans,
     p_about: input.about,
-    p_screenshots: screenshots,
+    p_attachments: attachments,
   })
   if (error) throw new Error(error.message)
 }
@@ -241,6 +255,7 @@ export async function reviewApplication(id: string, approve: boolean, message: s
     const status = approve ? 'approved' : 'rejected'
     const app = db.applications.find((a) => a.id === id)
     if (!app) return
+    if (app.status === 'approved' || (app.status === 'rejected' && !approve)) throw new Error('Решение уже принято')
     if (message.trim()) demoAddMessage(db, id, true, message)
     const now = new Date().toISOString()
     Object.assign(app, { status, reviewed_at: now, updated_at: now })
@@ -317,18 +332,38 @@ export async function listPlayers(): Promise<Profile[]> {
   return (data as Profile[]) ?? []
 }
 
-export async function updatePlayer(id: string, patch: { role?: Role; status?: PlayerStatus }) {
-  if (!supabase) {
-    const db = readDb()
-    db.profiles = db.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p))
-    writeDb(db)
-    return
-  }
-  const { error } = await supabase.rpc('admin_update_player', {
-    p_id: id,
-    p_role: patch.role ?? null,
-    p_status: patch.status ?? null,
-  })
+function demoPlayerUpdate(id: string, check: (p: Profile) => boolean, patch: Partial<Profile>, err: string) {
+  const db = readDb()
+  const p = db.profiles.find((x) => x.id === id)
+  if (!p || !check(p)) throw new Error(err)
+  Object.assign(p, patch)
+  writeDb(db)
+}
+
+/** Роль — только для принятых игроков */
+export async function setRole(id: string, role: Role) {
+  if (!supabase) return demoPlayerUpdate(id, (p) => p.status === 'approved', { role }, 'Роль можно выдать только принятому игроку')
+  const { error } = await supabase.rpc('admin_set_role', { p_id: id, p_role: role })
+  if (error) throw new Error(error.message)
+}
+
+/** Блокировка — только принятых игроков, роль сбрасывается до «игрока» */
+export async function banPlayer(id: string, reason: string) {
+  if (!supabase)
+    return demoPlayerUpdate(
+      id,
+      (p) => p.status === 'approved',
+      { status: 'banned', role: 'player', ban_reason: reason.trim() || null },
+      'Заблокировать можно только принятого игрока',
+    )
+  const { error } = await supabase.rpc('admin_ban', { p_id: id, p_reason: reason })
+  if (error) throw new Error(error.message)
+}
+
+export async function unbanPlayer(id: string) {
+  if (!supabase)
+    return demoPlayerUpdate(id, (p) => p.status === 'banned', { status: 'approved', ban_reason: null }, 'Игрок не заблокирован')
+  const { error } = await supabase.rpc('admin_unban', { p_id: id })
   if (error) throw new Error(error.message)
 }
 

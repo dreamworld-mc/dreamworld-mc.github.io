@@ -8,7 +8,8 @@ import type { Application, ApplicationMessage } from '../../lib/types'
 import { Composer, Thread } from '../../components/Thread'
 import { Icon } from '../../components/Icon'
 import { LinkCode } from '../../components/LinkCode'
-import { ApplicationFields, draftProblems, emptyDraft, type ApplicationDraft } from '../../components/ApplicationFields'
+import { Attachments } from '../../components/Attachments'
+import { ApplicationFields, draftReady, emptyDraft, type ApplicationDraft } from '../../components/ApplicationFields'
 import dwLogo from '../../assets/brand/dw.webp'
 
 const ext = { target: '_blank', rel: 'noreferrer' }
@@ -62,15 +63,7 @@ function ApplicationSummary({ app }: { app: Application }) {
         <h3>О себе</h3>
         <p>{app.about}</p>
       </div>
-      {app.screenshots.length > 0 && (
-        <div className="app-summary__shots">
-          {app.screenshots.map((s) => (
-            <a key={s} href={s} {...ext}>
-              <img src={s} alt="" loading="lazy" />
-            </a>
-          ))}
-        </div>
-      )}
+      <Attachments urls={app.attachments} />
       <p className="muted small">Отправлена {formatDate(app.updated_at)}</p>
     </div>
   )
@@ -132,13 +125,13 @@ export function ApplicationGate() {
   if (!profile || app === undefined) return <div className="app-loading">Загрузка…</div>
 
   const startEdit = () => {
-    setDraft({ plans: app?.plans ?? '', about: app?.about ?? '', files: [], keep: app?.screenshots ?? [], agree: true })
+    setDraft({ plans: app?.plans ?? '', about: app?.about ?? '', files: [], keep: app?.attachments ?? [], agree: true })
     setEditing(true)
   }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (draftProblems(draft).length) return
+    if (!draftReady(draft)) return
     setError('')
     setBusy(true)
     try {
@@ -163,6 +156,12 @@ export function ApplicationGate() {
         <div className="panel gate__card gate__card--red">
           <span className="tag tag--red">Доступ закрыт</span>
           <h1>Аккаунт заблокирован</h1>
+          {profile.ban_reason && (
+            <div className="review-comment">
+              <span className="muted small">Причина</span>
+              <p>{profile.ban_reason}</p>
+            </div>
+          )}
           <p className="muted">
             Если считаешь, что это ошибка, напиши администрации —{' '}
             <a href={SITE.contact.url} {...ext}>
@@ -177,7 +176,6 @@ export function ApplicationGate() {
 
   // форма: заявки нет вовсе, либо игрок решил её исправить
   if (!app || editing) {
-    const missing = draftProblems(draft)
     return (
       <GateShell>
         <div className="panel gate__card">
@@ -191,7 +189,7 @@ export function ApplicationGate() {
             <ApplicationFields value={draft} onChange={setDraft} />
             {error && <div className="alert alert--error">{error}</div>}
             <div className="form__row">
-              <button className="btn btn--primary" disabled={busy || missing.length > 0}>
+              <button className="btn btn--primary" disabled={busy || !draftReady(draft)}>
                 {busy ? 'Отправляем…' : 'Отправить заявку'}
               </button>
               {app && (
@@ -200,7 +198,6 @@ export function ApplicationGate() {
                 </button>
               )}
             </div>
-            {missing.length > 0 && <p className="form__missing">Осталось заполнить: {missing.join(', ')}</p>}
           </form>
         </div>
       </GateShell>

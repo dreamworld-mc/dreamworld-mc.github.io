@@ -4,8 +4,8 @@ import { isDemo } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { NICK_RE } from '../lib/format'
 import { OWNER_NICK } from '../lib/api'
-import { ApplicationFields, draftProblems, emptyDraft, type ApplicationDraft } from '../components/ApplicationFields'
-import dwLogo from '../assets/brand/dw.webp'
+import { ApplicationFields, draftReady, emptyDraft, type ApplicationDraft } from '../components/ApplicationFields'
+import wordmark from '../assets/brand/dreamworld.webp'
 
 function useAfterLogin() {
   const location = useLocation()
@@ -16,7 +16,7 @@ function AuthCard({ title, lead, wide, children }: { title: string; lead?: React
   return (
     <div className="container page auth">
       <div className={`panel auth__card ${wide ? 'auth__card--wide' : ''}`}>
-        <img className="auth__logo" src={dwLogo} alt="" width={94} height={60} />
+        <img className="auth__logo" src={wordmark} alt="DreamWorld" width={1600} height={227} />
         <h1 className="display auth__title">{title}</h1>
         {lead && <p className="auth__lead">{lead}</p>}
         {children}
@@ -131,15 +131,11 @@ export function Register() {
   if (userId) return <Navigate to="/app" replace />
 
   const nick = nickname.trim()
-  const missing = [
-    ...(NICK_RE.test(nick) ? [] : ['ник']),
-    ...(password.length >= 8 ? [] : ['пароль от 8 символов']),
-    ...draftProblems(draft),
-  ]
+  const ready = NICK_RE.test(nick) && password.length >= 8 && draftReady(draft)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (missing.length) return
+    if (!ready) return
     setError('')
     setBusy(true)
     try {
@@ -202,10 +198,9 @@ export function Register() {
         </fieldset>
 
         {error && <div className="alert alert--error">{error}</div>}
-        <button className="btn btn--primary btn--block" disabled={busy || missing.length > 0}>
+        <button className="btn btn--primary btn--block" disabled={busy || !ready}>
           {busy ? 'Отправляем…' : 'Отправить заявку'}
         </button>
-        {missing.length > 0 && <p className="form__missing">Осталось заполнить: {missing.join(', ')}</p>}
       </form>
       <p className="muted small center">
         Уже подавал заявку? <Link to="/login">Войти</Link>

@@ -11,12 +11,15 @@ import {
   reviewApplication,
   setSetting,
   testWebhook,
-  updatePlayer,
+  setRole,
+  banPlayer,
+  unbanPlayer,
 } from '../../lib/api'
 import { formatDate, headUrl } from '../../lib/format'
 import type { Application, ApplicationMessage, ApplicationStatus, PlayerStatus, Profile, Role } from '../../lib/types'
 import { Icon } from '../../components/Icon'
 import { Thread } from '../../components/Thread'
+import { Attachments } from '../../components/Attachments'
 
 type Tab = 'apps' | 'players' | 'settings'
 
@@ -32,18 +35,6 @@ const FILTER_LABEL: Record<ApplicationStatus, string> = {
   approved: 'Одобренные',
   rejected: 'Отклонённые',
 }
-const PLAYER_STATUS: Record<PlayerStatus, { label: string; cls: string }> = {
-  pending: { label: 'Заявка', cls: 'tag--gold' },
-  approved: { label: 'Игрок', cls: 'tag--green' },
-  rejected: { label: 'Отклонён', cls: 'tag--gray' },
-  banned: { label: 'Заблокирован', cls: 'tag--red' },
-}
-const ROLES: { value: Role; label: string }[] = [
-  { value: 'player', label: 'Игрок' },
-  { value: 'moderator', label: 'Модератор' },
-  { value: 'admin', label: 'Администратор' },
-]
-
 export function Admin() {
   const { profile } = useAuth()
   const [tab, setTab] = useState<Tab>('apps')
@@ -133,7 +124,7 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
-  const decided = app.status === 'approved' || app.status === 'rejected'
+  const open_ = app.status === 'pending' || app.status === 'question'
   const [open, setOpen] = useState(app.status === 'pending')
 
   const loadMessages = useCallback(async () => {
@@ -169,7 +160,7 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
   }
 
   return (
-    <article className={`panel appcard ${decided ? 'is-decided' : ''}`}>
+    <article className={`panel appcard ${open_ ? '' : 'is-decided'}`}>
       <button className="appcard__head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <img src={headUrl(nick, 64)} alt="" width={40} height={40} />
         <span className="appcard__who">
@@ -191,13 +182,10 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
             <h4>О себе</h4>
             <p>{app.about}</p>
           </div>
-          {app.screenshots.length > 0 && (
-            <div className="app-summary__shots">
-              {app.screenshots.map((s) => (
-                <a key={s} href={s} target="_blank" rel="noreferrer">
-                  <img src={s} alt="" loading="lazy" />
-                </a>
-              ))}
+          {app.attachments.length > 0 && (
+            <div className="appcard__q">
+              <h4>Скриншоты и видео</h4>
+              <Attachments urls={app.attachments} />
             </div>
           )}
 
@@ -208,51 +196,57 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
             </div>
           )}
 
-          {app.status === 'approved' && (
-            <div className="appcard__wl">
-              <span className="muted small">Добавь игрока в белый список на сервере:</span>
-              <button className="appcard__cmd" onClick={copy}>
-                <code>/{cmd}</code>
-                <span>{copied ? 'Скопировано' : 'Копировать'}</span>
-              </button>
-            </div>
+          {app.status === 'approved' ? (
+            <>
+              <div className="appcard__wl">
+                <span className="muted small">Добавь игрока в белый список на сервере:</span>
+                <button className="appcard__cmd" onClick={copy}>
+                  <code>/{cmd}</code>
+                  <span>{copied ? 'Скопировано' : 'Копировать'}</span>
+                </button>
+              </div>
+              <p className="muted small appcard__note">Игрок принят. Роль и блокировка — во вкладке «Игроки».</p>
+            </>
+          ) : (
+            <>
+              {app.status === 'rejected' && (
+                <p className="muted small appcard__note">
+                  Заявка отклонена. Игрок может исправить её и отправить снова — тогда она появится в «Новых».
+                </p>
+              )}
+              <label className="field">
+                <span>Сообщение игроку</span>
+                <textarea
+                  rows={2}
+                  maxLength={4000}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder={open_ ? 'Задай вопрос или уточни что-нибудь' : 'Можно приложить к решению'}
+                />
+                <small className="muted">
+                  {open_
+                    ? 'Игрок увидит сообщение у себя на сайте. При одобрении или отклонении текст уйдёт вместе с решением.'
+                    : 'Текст уйдёт игроку вместе с решением.'}
+                </small>
+              </label>
+              {error && <div className="alert alert--error">{error}</div>}
+              <div className="form__row">
+                {open_ && (
+                  <button className="btn btn--small" disabled={busy || !text.trim()} onClick={() => act(() => askApplicant(app.id, text))}>
+                    <Icon name="chat" size={14} /> Задать вопрос
+                  </button>
+                )}
+                <button className="btn btn--primary btn--small" disabled={busy} onClick={() => act(() => reviewApplication(app.id, true, text))}>
+                  ✓ {open_ ? 'Одобрить' : 'Всё-таки одобрить'}
+                </button>
+                {open_ && (
+                  <button className="btn btn--danger btn--small" disabled={busy} onClick={() => act(() => reviewApplication(app.id, false, text))}>
+                    ✕ Отклонить
+                  </button>
+                )}
+              </div>
+            </>
           )}
-
-          <label className="field">
-            <span>Сообщение игроку</span>
-            <textarea
-              rows={2}
-              maxLength={2000}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder={decided ? 'Можно приложить к новому решению' : 'Задай вопрос или уточни что-нибудь'}
-            />
-            <small className="muted">
-              Игрок увидит сообщение у себя на сайте. При одобрении или отклонении текст уйдёт вместе с решением.
-            </small>
-          </label>
-          {error && <div className="alert alert--error">{error}</div>}
-          <div className="form__row">
-            {!decided && (
-              <button
-                className="btn btn--small"
-                disabled={busy || !text.trim()}
-                onClick={() => act(() => askApplicant(app.id, text))}
-              >
-                <Icon name="chat" size={14} /> Задать вопрос
-              </button>
-            )}
-            {app.status !== 'approved' && (
-              <button className="btn btn--primary btn--small" disabled={busy} onClick={() => act(() => reviewApplication(app.id, true, text))}>
-                ✓ Одобрить
-              </button>
-            )}
-            {app.status !== 'rejected' && (
-              <button className="btn btn--danger btn--small" disabled={busy} onClick={() => act(() => reviewApplication(app.id, false, text))}>
-                ✕ Отклонить
-              </button>
-            )}
-          </div>
         </div>
       )}
     </article>
@@ -261,10 +255,18 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
 
 // ---------------- Игроки ----------------
 
+const ROLE_INFO: Record<Role, { label: string; cls: string; hint: string }> = {
+  player: { label: 'Игрок', cls: 'tag--gray', hint: 'Обычный доступ к кабинету.' },
+  moderator: { label: 'Модератор', cls: 'tag--light', hint: 'Может публиковать новости.' },
+  admin: { label: 'Администратор', cls: 'tag--red', hint: 'Полный доступ, включая эту панель.' },
+}
+
 function Players({ me }: { me: string }) {
   const [players, setPlayers] = useState<Profile[]>([])
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
+  const [filter, setFilter] = useState<'approved' | 'banned'>('approved')
+  const [openId, setOpenId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -277,68 +279,199 @@ function Players({ me }: { me: string }) {
     load()
   }, [load])
 
-  const update = async (id: string, patch: { role?: Role; status?: PlayerStatus }) => {
-    setError('')
-    try {
-      await updatePlayer(id, patch)
-      await load()
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  const shown = players.filter((p) => p.nickname.toLowerCase().includes(q.trim().toLowerCase()))
+  // Заявки на рассмотрении и отклонённые живут во вкладке «Заявки»
+  const count = (s: PlayerStatus) => players.filter((p) => p.status === s).length
+  const shown = players
+    .filter((p) => p.status === filter)
+    .filter((p) => p.nickname.toLowerCase().includes(q.trim().toLowerCase()))
+    // сначала администрация
+    .sort((a, b) => ['admin', 'moderator', 'player'].indexOf(a.role) - ['admin', 'moderator', 'player'].indexOf(b.role))
 
   return (
     <>
-      <div className="field admin__search">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по нику" />
+      <div className="players__bar">
+        <div className="filters">
+          <button className={`chip ${filter === 'approved' ? 'is-active' : ''}`} onClick={() => setFilter('approved')}>
+            Игроки <span className="chip__count">{count('approved')}</span>
+          </button>
+          <button className={`chip ${filter === 'banned' ? 'is-active' : ''}`} onClick={() => setFilter('banned')}>
+            Заблокированные <span className="chip__count">{count('banned')}</span>
+          </button>
+        </div>
+        <div className="field players__search">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по нику" />
+        </div>
       </div>
       {error && <div className="alert alert--error">{error}</div>}
-      <div className="players">
-        {shown.map((p) => {
-          const self = p.id === me
-          return (
-            <div key={p.id} className="player">
-              <img src={headUrl(p.nickname, 64)} alt="" width={36} height={36} />
-              <div className="player__who">
-                <b>
-                  {p.nickname} {self && <span className="muted small">(ты)</span>}
-                </b>
-                <span className="player__meta">
-                  <span className={`tag ${PLAYER_STATUS[p.status].cls}`}>{PLAYER_STATUS[p.status].label}</span>
-                  <span className="muted small">{p.minecraft_uuid ? 'привязан к игре' : 'не привязан'}</span>
-                </span>
-              </div>
-              <div className="player__actions">
-                <select
-                  value={p.role}
-                  disabled={self}
-                  onChange={(e) => update(p.id, { role: e.target.value as Role })}
-                  aria-label="Роль"
-                >
-                  {ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                {!self &&
-                  (p.status === 'banned' ? (
-                    <button className="btn btn--small" onClick={() => update(p.id, { status: 'approved' })}>
-                      Разблокировать
-                    </button>
-                  ) : (
-                    <button className="btn btn--small btn--danger" onClick={() => update(p.id, { status: 'banned' })}>
-                      Заблокировать
-                    </button>
-                  ))}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+      {shown.length === 0 ? (
+        <div className="empty">
+          <Icon name="user" size={28} />
+          <p>{q ? 'Никого не нашли' : filter === 'banned' ? 'Заблокированных нет' : 'Игроков пока нет'}</p>
+        </div>
+      ) : (
+        <div className="players">
+          {shown.map((p) => (
+            <PlayerRow
+              key={p.id}
+              p={p}
+              self={p.id === me}
+              open={openId === p.id}
+              onToggle={() => setOpenId(openId === p.id ? null : p.id)}
+              reload={load}
+            />
+          ))}
+        </div>
+      )}
     </>
+  )
+}
+
+function PlayerRow({ p, self, open, onToggle, reload }: {
+  p: Profile
+  self: boolean
+  open: boolean
+  onToggle: () => void
+  reload: () => Promise<void>
+}) {
+  const [confirm, setConfirm] = useState<'admin' | 'ban' | null>(null)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setError('')
+    try {
+      await fn()
+      setConfirm(null)
+      setReason('')
+      await reload()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pickRole = (r: Role) => {
+    if (r === p.role) return
+    if (r === 'admin') return setConfirm('admin')
+    run(() => setRole(p.id, r))
+  }
+
+  const banned = p.status === 'banned'
+
+  return (
+    <div className={`player ${open ? 'is-open' : ''}`}>
+      <button className="player__head" onClick={onToggle} aria-expanded={open}>
+        <img src={headUrl(p.nickname, 64)} alt="" width={36} height={36} />
+        <span className="player__who">
+          <b>{p.nickname}</b>
+          <small className="muted">
+            {self ? 'Это ты · ' : ''}
+            {p.minecraft_uuid ? 'привязан к игре' : 'не привязан к игре'}
+          </small>
+        </span>
+        {banned ? (
+          <span className="tag tag--red">Заблокирован</span>
+        ) : (
+          <span className={`tag ${ROLE_INFO[p.role].cls}`}>{ROLE_INFO[p.role].label}</span>
+        )}
+        <span className={`appcard__chev ${open ? 'is-open' : ''}`}>›</span>
+      </button>
+
+      {open && (
+        <div className="player__body">
+          <dl className="player__facts">
+            <div>
+              <dt>На сайте с</dt>
+              <dd>{formatDate(p.created_at)}</dd>
+            </div>
+            <div>
+              <dt>Привязка к игре</dt>
+              <dd>{p.linked_at ? formatDate(p.linked_at) : 'нет'}</dd>
+            </div>
+          </dl>
+
+          {self ? (
+            <p className="muted small">Свою роль и статус изменить нельзя — чтобы случайно не потерять доступ.</p>
+          ) : banned ? (
+            <>
+              {p.ban_reason && (
+                <div className="review-comment">
+                  <span className="muted small">Причина блокировки</span>
+                  <p>{p.ban_reason}</p>
+                </div>
+              )}
+              <div className="form__row">
+                <button className="btn btn--small" disabled={busy} onClick={() => run(() => unbanPlayer(p.id))}>
+                  Разблокировать
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="player__section">
+                <h4>Роль</h4>
+                <div className="seg seg--small">
+                  {(['player', 'moderator', 'admin'] as const).map((r) => (
+                    <button key={r} className={p.role === r ? 'is-active' : ''} disabled={busy} onClick={() => pickRole(r)}>
+                      {ROLE_INFO[r].label}
+                    </button>
+                  ))}
+                </div>
+                <small className="muted">{ROLE_INFO[p.role].hint}</small>
+                {confirm === 'admin' && (
+                  <div className="confirm">
+                    <p>
+                      Выдать <b>{p.nickname}</b> полный доступ, включая админ-панель?
+                    </p>
+                    <div className="form__row">
+                      <button className="btn btn--primary btn--small" disabled={busy} onClick={() => run(() => setRole(p.id, 'admin'))}>
+                        Да, выдать
+                      </button>
+                      <button className="btn btn--small" onClick={() => setConfirm(null)}>
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="player__section">
+                <h4>Блокировка</h4>
+                {confirm === 'ban' ? (
+                  <div className="confirm confirm--red">
+                    <label className="field">
+                      <span>Причина — её увидит игрок</span>
+                      <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Например: гриф чужой постройки" />
+                    </label>
+                    <div className="form__row">
+                      <button className="btn btn--danger btn--small" disabled={busy} onClick={() => run(() => banPlayer(p.id, reason))}>
+                        Заблокировать {p.nickname}
+                      </button>
+                      <button className="btn btn--small" onClick={() => setConfirm(null)}>
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <small className="muted">Закроет доступ к кабинету. Роль сбросится до «Игрока».</small>
+                    <div className="form__row">
+                      <button className="btn btn--danger btn--small" onClick={() => setConfirm('ban')}>
+                        Заблокировать
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+          {error && <div className="alert alert--error">{error}</div>}
+        </div>
+      )}
+    </div>
   )
 }
 

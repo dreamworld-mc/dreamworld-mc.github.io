@@ -7,6 +7,7 @@ export interface Profile {
   nickname: string
   role: Role
   status: PlayerStatus
+  ban_reason?: string | null
   minecraft_uuid: string | null
   linked_at: string | null
   created_at: string
@@ -31,7 +32,8 @@ export interface Application {
   profile_id: string
   plans: string
   about: string
-  screenshots: string[]
+  /** ссылки на скриншоты и видео */
+  attachments: string[]
   status: ApplicationStatus
   reviewed_at: string | null
   player_seen_at: string
