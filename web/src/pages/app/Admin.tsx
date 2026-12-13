@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { SITE } from '../../config'
 import { useAuth } from '../../lib/auth'
 import { isDemo } from '../../lib/supabase'
@@ -15,6 +15,7 @@ import {
   adminSetupTelegram,
   adminTelegramStatus,
   adminGetSetting,
+  adminTelegramUnbindGroup,
   setRole,
   adminRename,
   banPlayer,
@@ -93,6 +94,13 @@ export function Admin() {
 
 function Applications({ apps, reload }: { apps: Application[]; reload: () => Promise<void> }) {
   const [filter, setFilter] = useState<ApplicationStatus | 'all'>('pending')
+  // ссылка из Telegram: /app/admin?app=<id> — сразу открываем нужную заявку
+  const [params] = useSearchParams()
+  const focus = params.get('app')
+  const focused = apps.find((a) => a.id === focus)
+  useEffect(() => {
+    if (focused) setFilter(focused.status)
+  }, [focused])
   const shown = filter === 'all' ? apps : apps.filter((a) => a.status === filter)
   const count = (s: ApplicationStatus) => apps.filter((a) => a.status === s).length
 
@@ -119,7 +127,7 @@ function Applications({ apps, reload }: { apps: Application[]; reload: () => Pro
       ) : (
         <div className="stack">
           {shown.map((a) => (
-            <ApplicationCard key={a.id} app={a} reload={reload} />
+            <ApplicationCard key={a.id} app={a} reload={reload} focus={a.id === focus} />
           ))}
         </div>
       )}
@@ -127,7 +135,8 @@ function Applications({ apps, reload }: { apps: Application[]; reload: () => Pro
   )
 }
 
-function ApplicationCard({ app, reload }: { app: Application; reload: () => Promise<void> }) {
+function ApplicationCard({ app, reload, focus }: { app: Application; reload: () => Promise<void>; focus?: boolean }) {
+  const ref = useRef<HTMLElement>(null)
   const nick = app.profile?.nickname ?? '?'
   const [messages, setMessages] = useState<ApplicationMessage[]>([])
   const [text, setText] = useState('')
@@ -135,7 +144,13 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const open_ = app.status === 'pending' || app.status === 'question'
-  const [open, setOpen] = useState(app.status === 'pending')
+  const [open, setOpen] = useState(app.status === 'pending' || Boolean(focus))
+  useEffect(() => {
+    if (focus) {
+      setOpen(true)
+      ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [focus])
 
   const loadMessages = useCallback(async () => {
     setMessages(await listMessages(app.id))
@@ -170,7 +185,7 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
   }
 
   return (
-    <article className={`panel appcard ${open_ ? '' : 'is-decided'}`}>
+    <article ref={ref} className={`panel appcard ${open_ ? '' : 'is-decided'}`}>
       <button className="appcard__head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <img src={headUrl(nick, 64)} alt="" width={40} height={40} />
         <span className="appcard__who">
@@ -615,11 +630,13 @@ function TelegramSettings() {
   const [savedWelcome, setSavedWelcome] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [group, setGroup] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
       const st = await getSettings()
       setConnected(Boolean(st.telegram_token))
+      setGroup((await adminTelegramStatus()).group ?? null)
       const w = await adminGetSetting('telegram_welcome')
       setWelcome(w)
       setSavedWelcome(w)
@@ -647,6 +664,18 @@ function TelegramSettings() {
       else if (res.state === 'waiting') setMsg({ ok: true, text: 'Токен сохранён. Telegram ещё не ответил — проверь бота через минуту.' })
       else setMsg({ ok: false, text: 'Telegram не принял подключение: ' + (res.detail ?? 'неизвестная ошибка') })
       await load()
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const unbind = async () => {
+    setBusy(true)
+    try {
+      await adminTelegramUnbindGroup()
+      setGroup(null)
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message })
     } finally {
@@ -685,8 +714,29 @@ function TelegramSettings() {
           В @BotFather: <code>/mybots</code> → бот → «API Token». Скопируй токен.
         </li>
         <li>Вставь его сюда и нажми «Подключить». Токен хранится в закрытой части базы.</li>
-        <li>Чтобы получать заявки и сообщения в Telegram, включи уведомления у себя в профиле.</li>
+        <li>Включи уведомления у себя в профиле — без этого бот не узнает, что ты админ.</li>
+        <li>
+          Добавь бота в группу администрации и отправь там <code>/bind</code>. Заявки и сообщения боту будут
+          приходить в группу, а ответить на них (reply) сможет любой участник.
+        </li>
       </ol>
+      {connected && (
+        <div className="settings__group">
+          <Icon name="chat" size={18} />
+          {group ? (
+            <>
+              <span>
+                Группа: <b>{group}</b>
+              </span>
+              <button className="btn btn--small" disabled={busy} onClick={unbind}>
+                Отвязать
+              </button>
+            </>
+          ) : (
+            <span className="muted">Группа не подключена — уведомления приходят админам в личку.</span>
+          )}
+        </div>
+      )}
       <div className="form__row">
         <label className="field settings__input">
           <input

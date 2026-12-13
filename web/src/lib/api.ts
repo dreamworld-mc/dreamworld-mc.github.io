@@ -488,11 +488,21 @@ export async function adminSetupTelegram(token: string) {
   if (error) throw new Error(/bad token/.test(error.message) ? 'Это не похоже на токен бота. Скопируй его из @BotFather целиком.' : error.message)
 }
 
-export async function adminTelegramStatus(): Promise<{ state: 'none' | 'waiting' | 'ok' | 'error'; detail?: string }> {
+export async function adminTelegramStatus(): Promise<{
+  state: 'none' | 'waiting' | 'ok' | 'error'
+  detail?: string
+  group?: string | null
+}> {
   if (!supabase) return { state: 'none' }
   const { data, error } = await supabase.rpc('admin_telegram_status')
   if (error) throw new Error(error.message)
   return data
+}
+
+export async function adminTelegramUnbindGroup() {
+  if (!supabase) return
+  const { error } = await supabase.rpc('admin_telegram_unbind_group')
+  if (error) throw new Error(error.message)
 }
 
 export async function adminGetSetting(key: string): Promise<string> {

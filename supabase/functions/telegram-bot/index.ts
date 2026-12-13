@@ -4,7 +4,13 @@
 //  /start            — приветствие и кнопки
 //  /start link_КОД   — привязка уведомлений к аккаунту на сайте
 //  /stop             — отключить уведомления
-//  любое сообщение   — пересылается администраторам; ответ админа (reply) уходит обратно
+//  любое сообщение   — пересылается администрации; ответ (reply) уходит обратно человеку
+//
+// Группа администрации: добавь бота в группу и отправь там /bind (это может админ сайта,
+// подключивший Telegram в профиле). Тогда заявки и сообщения приходят в группу,
+// и ответить на них может любой её участник. /unbind — отвязать.
+// Ответ на уведомление о заявке становится вопросом игроку в переписке на сайте,
+// а ответ игрока боту на этот вопрос — ответом в заявке.
 //
 // Токен бота хранится в базе (админ-панель → Настройки), здесь его нет.
 
@@ -32,18 +38,34 @@ interface Config {
   token: string | null
   secret: string | null
   welcome: string | null
+  group: number | null
   admins: number[]
 }
 
+type Button = { text: string; url?: string }
 type Msg = {
   message_id: number
-  chat: { id: number; type: string }
-  from?: { username?: string; first_name?: string; last_name?: string }
+  chat: { id: number; type: string; title?: string }
+  from?: { id: number; is_bot?: boolean; username?: string; first_name?: string; last_name?: string }
   text?: string
-  reply_to_message?: { message_id: number }
+  caption?: string
+  reply_to_message?: Msg & { reply_markup?: { inline_keyboard?: Button[][] } }
+  new_chat_members?: { id: number }[]
+  migrate_to_chat_id?: number
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** id заявки из кнопки «Открыть заявку» у сообщения бота */
+const appIdOf = (m?: Msg['reply_to_message']) => {
+  for (const row of m?.reply_markup?.inline_keyboard ?? []) {
+    for (const b of row) {
+      const id = b.url?.match(/[?&]app=([0-9a-f-]{36})/)?.[1]
+      if (id) return id
+    }
+  }
+  return null
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('DreamWorld bot is running')
@@ -55,6 +77,7 @@ Deno.serve(async (req) => {
   if (!cfg.token || req.headers.get('x-telegram-bot-api-secret-token') !== cfg.secret) {
     return new Response('forbidden', { status: 403 })
   }
+  const botId = Number(cfg.token.split(':')[0])
 
   const tg = async (method: string, body: Record<string, unknown>) => {
     const r = await fetch(`https://api.telegram.org/bot${cfg.token}/${method}`, {
@@ -66,16 +89,85 @@ Deno.serve(async (req) => {
   }
   const say = (chat: number, text: string, extra: Record<string, unknown> = {}) =>
     tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra })
+  const note = (msg: Msg, text: string) =>
+    say(msg.chat.id, text, { reply_to_message_id: msg.message_id, disable_notification: true })
+
+  /** Ответ администрации: на уведомление о заявке или на пересланное сообщение человека */
+  const staffReply = async (msg: Msg, quiet: boolean) => {
+    const reply = msg.reply_to_message!
+    const appId = appIdOf(reply)
+    if (appId) {
+      const text = (msg.text ?? '').trim()
+      if (!text) {
+        await note(msg, 'В заявку можно написать только текст.')
+        return
+      }
+      const { data: res } = await db.rpc('bot_ask', { p_app: appId, p_body: text, p_from: msg.from?.id ?? 0 })
+      const r = (res as string | null) ?? '!error'
+      await note(
+        msg,
+        r === '!closed'
+          ? 'Заявка уже рассмотрена — вопрос не отправлен.'
+          : r.startsWith('!')
+            ? '⚠️ Не получилось отправить вопрос.'
+            : `✅ Вопрос отправлен игроку <b>${esc(r)}</b> и сохранён в заявке.`,
+      )
+      return
+    }
+    const { data: user } = await db.rpc('bot_find_thread', { p_admin_chat: msg.chat.id, p_admin_msg: reply.message_id })
+    if (!user) {
+      if (!quiet) await note(msg, 'Не нашёл, кому ответить. Ответь на само пересланное сообщение от человека.')
+      return
+    }
+    const sent = await tg('copyMessage', { chat_id: user, from_chat_id: msg.chat.id, message_id: msg.message_id })
+    await note(msg, sent.ok ? '✅ Отправлено' : '⚠️ Не удалось доставить — возможно, человек остановил бота.')
+  }
 
   try {
     const update = await req.json()
     const msg: Msg | undefined = update.message
-    if (!msg || msg.chat.type !== 'private') return new Response('ok')
+    if (!msg) return new Response('ok')
     const chat = msg.chat.id
-    const text = (msg.text ?? '').trim()
+    // команды в группах приходят как /bind@имя_бота
+    const text = (msg.text ?? '').trim().replace(/^(\/\w+)@\w+/, '$1')
+
+    // ================= группы =================
+    if (msg.chat.type !== 'private') {
+      if (msg.migrate_to_chat_id && chat === cfg.group) {
+        await db.rpc('bot_migrate_group', { p_old: chat, p_new: msg.migrate_to_chat_id })
+        return new Response('ok')
+      }
+      if (text === '/bind' || text === '/unbind') {
+        const bind = text === '/bind'
+        const { data: ok } = await db.rpc(bind ? 'bot_set_group' : 'bot_unset_group', {
+          p_chat: chat,
+          p_from: msg.from?.id ?? 0,
+          ...(bind ? { p_title: msg.chat.title ?? 'Группа' } : {}),
+        })
+        await note(
+          msg,
+          !ok
+            ? 'Это может сделать только администратор сайта, подключивший Telegram в профиле.'
+            : bind
+              ? '✅ Группа подключена. Сюда будут приходить заявки и сообщения боту.\n\nЧтобы ответить человеку или задать вопрос по заявке — ответь (reply) на сообщение бота.'
+              : '🔕 Группа отключена. Уведомления снова пойдут администраторам в личку.',
+        )
+        return new Response('ok')
+      }
+      if (msg.new_chat_members?.some((m) => m.id === botId) && chat !== cfg.group) {
+        await say(chat, 'Привет! Чтобы сюда приходили заявки и сообщения, администратор сайта пусть отправит /bind')
+        return new Response('ok')
+      }
+      // в группе администрации реагируем только на ответы на сообщения бота
+      if (chat === cfg.group && msg.reply_to_message?.from?.id === botId && !msg.from?.is_bot) {
+        await staffReply(msg, true)
+      }
+      return new Response('ok')
+    }
+
+    // ================= личные сообщения =================
     const isAdmin = cfg.admins.includes(chat)
 
-    // ---- команды ----
     if (text.startsWith('/start')) {
       const arg = text.split(/\s+/)[1] ?? ''
       if (arg.startsWith('link_')) {
@@ -88,7 +180,7 @@ Deno.serve(async (req) => {
           chat,
           nick
             ? `🔔 Готово, <b>${esc(nick as string)}</b>! Теперь я напишу, когда по заявке появятся новости.\n\nОтключить: /stop`
-            : '⏳ Ссылка устарела. Открой сайт и нажми «Получать уведомления в Telegram» ещё раз.',
+            : '⏳ Ссылка устарела. Открой сайт и нажми «Подключить» ещё раз.',
         )
         return new Response('ok')
       }
@@ -116,28 +208,27 @@ Deno.serve(async (req) => {
       return new Response('ok')
     }
 
-    // ---- администратор отвечает игроку ----
-    if (isAdmin) {
-      const replyTo = msg.reply_to_message?.message_id
-      if (!replyTo) {
-        await say(chat, 'Чтобы ответить человеку, нажми «Ответить» на его пересланное сообщение.')
-        return new Response('ok')
-      }
-      const { data: user } = await db.rpc('bot_find_thread', { p_admin_chat: chat, p_admin_msg: replyTo })
-      if (!user) {
-        await say(chat, 'Не нашёл, кому ответить. Ответь на само пересланное сообщение от человека.')
-        return new Response('ok')
-      }
-      const sent = await tg('copyMessage', { chat_id: user, from_chat_id: chat, message_id: msg.message_id })
-      await say(chat, sent.ok ? '✅ Отправлено' : '⚠️ Не удалось доставить — возможно, человек остановил бота.', {
-        reply_to_message_id: msg.message_id,
-        disable_notification: true,
-      })
+    const replyFromBot = msg.reply_to_message?.from?.id === botId ? msg.reply_to_message : undefined
+
+    // администратор отвечает в личке (когда группа не подключена)
+    if (isAdmin && replyFromBot) {
+      await staffReply(msg, false)
       return new Response('ok')
     }
 
-    // ---- сообщение от человека → администраторам ----
-    if (!cfg.admins.length) {
+    // игрок отвечает на вопрос по заявке
+    const appId = appIdOf(replyFromBot)
+    if (appId && msg.text) {
+      const { data: ok } = await db.rpc('bot_player_reply', { p_chat: chat, p_app: appId, p_body: msg.text })
+      if (ok) {
+        await note(msg, '✅ Ответ добавлен в заявку. Администрация его увидит.')
+        return new Response('ok')
+      }
+    }
+
+    // ---- сообщение от человека → администрации ----
+    const staff = cfg.group ? [cfg.group] : cfg.admins
+    if (!staff.length) {
       await say(chat, 'Администрация пока не подключила уведомления. Напиши, пожалуйста, @mrgr1zz.')
       return new Response('ok')
     }
@@ -150,12 +241,12 @@ Deno.serve(async (req) => {
     ]
       .filter(Boolean)
       .join(' ')
-    for (const admin of cfg.admins) {
-      const head = await say(admin, `✉️ <b>${esc(who || 'Сообщение')}</b>`, { disable_notification: true })
-      const fwd = await tg('forwardMessage', { chat_id: admin, from_chat_id: chat, message_id: msg.message_id })
+    for (const to of staff) {
+      const head = await say(to, `✉️ <b>${esc(who || 'Сообщение')}</b>`, { disable_notification: true })
+      const fwd = await tg('forwardMessage', { chat_id: to, from_chat_id: chat, message_id: msg.message_id })
       for (const m of [head, fwd]) {
         if (m.ok && m.result) {
-          await db.rpc('bot_save_thread', { p_admin_chat: admin, p_admin_msg: m.result.message_id, p_user_chat: chat })
+          await db.rpc('bot_save_thread', { p_admin_chat: to, p_admin_msg: m.result.message_id, p_user_chat: chat })
         }
       }
     }

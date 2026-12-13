@@ -3518,3 +3518,18 @@ h3 {
 .settings code {
   color: var(--yellow);
 }
+.settings__group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  font-size: 0.92rem;
+}
+.settings__group > span {
+  flex: 1;
+  min-width: 160px;
+}
