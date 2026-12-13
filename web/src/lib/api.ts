@@ -2,7 +2,7 @@
 // Если Supabase не подключён — всё хранится в браузере (демо-режим), чтобы можно было
 // пройти весь путь: подать заявку → одобрить её в админ-панели → войти в кабинет.
 import { supabase } from './supabase'
-import type { Application, PlayerStatus, Profile, Role } from './types'
+import type { Application, ApplicationMessage, PlayerStatus, Profile, Role } from './types'
 
 /** Ник владельца сервера — у него сразу есть админ-панель */
 export const OWNER_NICK = 'mrgr1zzx'
@@ -26,10 +26,11 @@ export interface ApplicationInput {
 interface DemoDb {
   profiles: Profile[]
   applications: Application[]
+  messages: ApplicationMessage[]
   settings: Record<string, string>
 }
 
-const DB_KEY = 'dw-demo-db'
+const DB_KEY = 'dw-demo-db-v2'
 const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
 
 function seed(): DemoDb {
@@ -49,8 +50,8 @@ function seed(): DemoDb {
     about,
     screenshots: [],
     status: 'pending',
-    review_comment: null,
     reviewed_at: null,
+    player_seen_at: day(ago),
     created_at: day(ago),
     updated_at: day(ago),
   })
@@ -62,18 +63,31 @@ function seed(): DemoDb {
       p('KotNaKryshe', 'player', 'pending', 0),
     ],
     applications: [
-      app(
-        'Alex_Builder',
-        'Увидел пост в Telegram у знакомого. Хочу построить небольшой город у моря и открыть там магазин с редстоуном.',
-        'Мне 17, играю с 2016 года. Люблю строить в средневековом стиле, неплохо разбираюсь в фермах и механизмах.',
-        1,
-      ),
+      {
+        ...app(
+          'Alex_Builder',
+          'Увидел пост в Telegram у знакомого. Хочу построить небольшой город у моря и открыть там магазин с редстоуном.',
+          'Мне 17, играю с 2016 года. Люблю строить в средневековом стиле, неплохо разбираюсь в фермах и механизмах.',
+          1,
+        ),
+        status: 'question',
+        updated_at: day(0.5),
+      },
       app(
         'KotNaKryshe',
         'Позвал друг, он уже играет на сервере. Планирую вступить в его город и помочь с дорогами в Аду.',
         'Учусь в колледже, в Minecraft в основном строю и исследую. Могу помочь новичкам и с ресурсами для общих ферм.',
         0,
       ),
+    ],
+    messages: [
+      {
+        id: 'msg-1',
+        application_id: 'app-alex_builder',
+        from_admin: true,
+        body: 'Привет! А какие постройки тебе больше всего нравится делать? Можешь скинуть пример?',
+        created_at: day(0.5),
+      },
     ],
     settings: {},
   }
@@ -169,8 +183,8 @@ export async function submitApplication(userId: string, input: ApplicationInput)
       about: input.about,
       screenshots,
       status: 'pending',
-      review_comment: null,
       reviewed_at: null,
+      player_seen_at: now,
       created_at: prev?.created_at ?? now,
       updated_at: now,
     }
@@ -210,19 +224,90 @@ export async function listApplications(): Promise<Application[]> {
   return (data as unknown as Application[]) ?? []
 }
 
-export async function reviewApplication(id: string, approve: boolean, comment: string) {
+function demoAddMessage(db: DemoDb, applicationId: string, fromAdmin: boolean, body: string) {
+  db.messages.push({
+    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    application_id: applicationId,
+    from_admin: fromAdmin,
+    body: body.trim(),
+    created_at: new Date().toISOString(),
+  })
+}
+
+/** Решение по заявке. Сообщение (по желанию) попадёт в переписку с игроком. */
+export async function reviewApplication(id: string, approve: boolean, message: string) {
   if (!supabase) {
     const db = readDb()
     const status = approve ? 'approved' : 'rejected'
     const app = db.applications.find((a) => a.id === id)
     if (!app) return
-    Object.assign(app, { status, review_comment: comment.trim() || null, reviewed_at: new Date().toISOString() })
+    if (message.trim()) demoAddMessage(db, id, true, message)
+    const now = new Date().toISOString()
+    Object.assign(app, { status, reviewed_at: now, updated_at: now })
     db.profiles = db.profiles.map((p) => (p.id === app.profile_id && p.status !== 'banned' ? { ...p, status } : p))
     writeDb(db)
     return
   }
-  const { error } = await supabase.rpc('review_application', { p_id: id, p_approve: approve, p_comment: comment })
+  const { error } = await supabase.rpc('review_application', { p_id: id, p_approve: approve, p_message: message })
   if (error) throw new Error(error.message)
+}
+
+// ---------------- Переписка по заявке ----------------
+
+export async function listMessages(applicationId: string): Promise<ApplicationMessage[]> {
+  if (!supabase) return readDb().messages.filter((m) => m.application_id === applicationId)
+  const { data, error } = await supabase
+    .from('application_messages')
+    .select('id,application_id,from_admin,body,created_at')
+    .eq('application_id', applicationId)
+    .order('created_at')
+  if (error) throw new Error(error.message)
+  return (data as ApplicationMessage[]) ?? []
+}
+
+/** Админ задаёт вопрос — заявка переходит в статус «ждём ответа игрока» */
+export async function askApplicant(applicationId: string, body: string) {
+  if (!supabase) {
+    const db = readDb()
+    demoAddMessage(db, applicationId, true, body)
+    const app = db.applications.find((a) => a.id === applicationId)
+    if (app && (app.status === 'pending' || app.status === 'question')) {
+      app.status = 'question'
+      app.updated_at = new Date().toISOString()
+    }
+    writeDb(db)
+    return
+  }
+  const { error } = await supabase.rpc('ask_applicant', { p_id: applicationId, p_body: body })
+  if (error) throw new Error(error.message)
+}
+
+/** Игрок отвечает администрации */
+export async function replyApplication(userId: string, body: string) {
+  if (!supabase) {
+    const db = readDb()
+    const app = db.applications.find((a) => a.profile_id === userId)
+    if (!app) return
+    demoAddMessage(db, app.id, false, body)
+    const now = new Date().toISOString()
+    Object.assign(app, { status: 'pending', updated_at: now, player_seen_at: now })
+    writeDb(db)
+    return
+  }
+  const { error } = await supabase.rpc('reply_application', { p_body: body })
+  if (error) throw new Error(error.message)
+}
+
+/** Игрок прочитал переписку */
+export async function markApplicationSeen(userId: string) {
+  if (!supabase) {
+    const db = readDb()
+    const app = db.applications.find((a) => a.profile_id === userId)
+    if (app) app.player_seen_at = new Date().toISOString()
+    writeDb(db)
+    return
+  }
+  await supabase.rpc('mark_application_seen')
 }
 
 export async function listPlayers(): Promise<Profile[]> {

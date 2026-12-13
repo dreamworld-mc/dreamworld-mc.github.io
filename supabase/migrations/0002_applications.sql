@@ -1,5 +1,6 @@
 -- =====================================================================
--- DreamWorld — заявки, админ-панель и уведомления в Discord
+-- DreamWorld — заявки, переписка с администрацией, админ-панель,
+-- уведомления в Discord
 -- Выполнять ПОСЛЕ 0001_init.sql: SQL Editor → New query → вставить → Run
 -- =====================================================================
 
@@ -55,16 +56,57 @@ create table if not exists private.settings (
   value text not null
 );
 
+-- ---------- Уведомление в Discord ----------
+create or replace function private.notify_discord(p_payload jsonb)
+returns void
+language plpgsql
+security definer set search_path = public, private
+as $$
+declare
+  hook text;
+begin
+  select value into hook from private.settings where key = 'discord_webhook';
+  if hook is null then return; end if;
+  perform net.http_post(url := hook, body := p_payload, headers := '{"Content-Type": "application/json"}'::jsonb);
+exception when others then
+  -- уведомление не должно ломать отправку заявки
+  raise warning 'discord notify failed: %', sqlerrm;
+end;
+$$;
+
+-- Карточка для Discord: заголовок, ник и поля
+create or replace function private.discord_card(p_title text, p_nick text, p_fields jsonb, p_image text default null)
+returns jsonb
+language sql
+immutable
+as $$
+  select jsonb_build_object(
+    'username', 'DreamWorld',
+    'embeds', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+      'title', p_title,
+      'url', 'https://dreamworld-mc.github.io/app/admin',
+      'color', 16765503,
+      'thumbnail', jsonb_build_object('url', 'https://mc-heads.net/avatar/' || p_nick || '/64'),
+      'fields', jsonb_build_array(jsonb_build_object('name', 'Ник', 'value', p_nick)) || p_fields,
+      'image', case when p_image is not null then jsonb_build_object('url', p_image) end,
+      'footer', jsonb_build_object('text', 'Ответить, одобрить или отклонить — в админ-панели на сайте')
+    )))
+  );
+$$;
+
 -- ---------- Заявки ----------
+-- pending  — ждёт решения администрации
+-- question — администрация задала вопрос, ждём ответа игрока
+-- approved / rejected — решение принято
 create table if not exists public.applications (
   id              uuid primary key default gen_random_uuid(),
   profile_id      uuid not null unique references public.profiles (id) on delete cascade,
   plans           text not null check (char_length(plans) between 10 and 2000),
   about           text not null check (char_length(about) between 10 and 2000),
   screenshots     text[] not null default '{}',
-  status          text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
-  review_comment  text,
+  status          text not null default 'pending' check (status in ('pending', 'question', 'approved', 'rejected')),
   reviewed_at     timestamptz,
+  player_seen_at  timestamptz not null default now(),  -- когда игрок последний раз открывал переписку
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
@@ -77,18 +119,42 @@ drop policy if exists "own or admin can read" on public.applications;
 create policy "own or admin can read" on public.applications
   for select using (profile_id = auth.uid() or public.is_admin());
 
+-- ---------- Переписка по заявке ----------
+create table if not exists public.application_messages (
+  id              uuid primary key default gen_random_uuid(),
+  application_id  uuid not null references public.applications (id) on delete cascade,
+  author_id       uuid references public.profiles (id) on delete set null,
+  from_admin      boolean not null,
+  body            text not null check (char_length(body) between 1 and 2000),
+  created_at      timestamptz not null default now()
+);
+create index if not exists application_messages_app on public.application_messages (application_id, created_at);
+
+alter table public.application_messages enable row level security;
+
+drop policy if exists "participants can read" on public.application_messages;
+create policy "participants can read" on public.application_messages
+  for select using (
+    public.is_admin()
+    or exists (select 1 from public.applications a where a.id = application_id and a.profile_id = auth.uid())
+  );
+
 -- Отправить или обновить свою заявку (после отклонения — отправить снова)
 create or replace function public.submit_application(p_plans text, p_about text, p_screenshots text[] default '{}')
 returns void
 language plpgsql
-security definer set search_path = public
+security definer set search_path = public, private
 as $$
 declare
   st text;
+  nick text;
+  existed boolean;
 begin
-  select status into st from public.profiles where id = auth.uid();
+  select status, nickname into st, nick from public.profiles where id = auth.uid();
   if st is null then raise exception 'not signed in'; end if;
   if st in ('approved', 'banned') then raise exception 'application is closed'; end if;
+
+  existed := exists (select 1 from public.applications where profile_id = auth.uid());
 
   insert into public.applications (profile_id, plans, about, screenshots)
   values (auth.uid(), p_plans, p_about, coalesce(p_screenshots[1:3], '{}'))
@@ -97,17 +163,83 @@ begin
         about = excluded.about,
         screenshots = excluded.screenshots,
         status = 'pending',
-        review_comment = null,
         reviewed_at = null,
         updated_at = now();
 
   update public.profiles set status = 'pending' where id = auth.uid();
+
+  perform private.notify_discord(private.discord_card(
+    case when existed then '✏️ Заявка изменена' else '📩 Новая заявка' end,
+    nick,
+    jsonb_build_array(
+      jsonb_build_object('name', 'Откуда узнал и планы', 'value', left(p_plans, 1000)),
+      jsonb_build_object('name', 'О себе', 'value', left(p_about, 1000)),
+      jsonb_build_object('name', 'Скриншоты', 'value', coalesce(array_length(p_screenshots, 1), 0)::text)
+    ),
+    p_screenshots[1]
+  ));
 end;
 $$;
 grant execute on function public.submit_application(text, text, text[]) to authenticated;
 
--- Решение по заявке (только админ)
-create or replace function public.review_application(p_id uuid, p_approve boolean, p_comment text default null)
+-- Админ задаёт вопрос по заявке
+create or replace function public.ask_applicant(p_id uuid, p_body text)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if coalesce(trim(p_body), '') = '' then raise exception 'empty message'; end if;
+  insert into public.application_messages (application_id, author_id, from_admin, body)
+  values (p_id, auth.uid(), true, trim(p_body));
+  update public.applications set status = 'question', updated_at = now()
+   where id = p_id and status in ('pending', 'question');
+end;
+$$;
+grant execute on function public.ask_applicant(uuid, text) to authenticated;
+
+-- Игрок отвечает администрации
+create or replace function public.reply_application(p_body text)
+returns void
+language plpgsql
+security definer set search_path = public, private
+as $$
+declare
+  app public.applications;
+  nick text;
+begin
+  if coalesce(trim(p_body), '') = '' then raise exception 'empty message'; end if;
+  select * into app from public.applications where profile_id = auth.uid();
+  if app.id is null then raise exception 'no application'; end if;
+  if app.status not in ('pending', 'question') then raise exception 'application is closed'; end if;
+
+  insert into public.application_messages (application_id, author_id, from_admin, body)
+  values (app.id, auth.uid(), false, trim(p_body));
+  update public.applications set status = 'pending', updated_at = now(), player_seen_at = now() where id = app.id;
+
+  select nickname into nick from public.profiles where id = auth.uid();
+  perform private.notify_discord(private.discord_card(
+    '💬 Игрок ответил на вопрос',
+    nick,
+    jsonb_build_array(jsonb_build_object('name', 'Ответ', 'value', left(trim(p_body), 1000)))
+  ));
+end;
+$$;
+grant execute on function public.reply_application(text) to authenticated;
+
+-- Игрок открыл переписку — новые сообщения прочитаны
+create or replace function public.mark_application_seen()
+returns void
+language sql
+security definer set search_path = public
+as $$
+  update public.applications set player_seen_at = now() where profile_id = auth.uid();
+$$;
+grant execute on function public.mark_application_seen() to authenticated;
+
+-- Решение по заявке (только админ). Сообщение — по желанию, попадёт в переписку.
+create or replace function public.review_application(p_id uuid, p_approve boolean, p_message text default null)
 returns void
 language plpgsql
 security definer set search_path = public
@@ -116,10 +248,14 @@ declare
   pid uuid;
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
+  if coalesce(trim(p_message), '') <> '' then
+    insert into public.application_messages (application_id, author_id, from_admin, body)
+    values (p_id, auth.uid(), true, trim(p_message));
+  end if;
   update public.applications
      set status = case when p_approve then 'approved' else 'rejected' end,
-         review_comment = nullif(trim(p_comment), ''),
-         reviewed_at = now()
+         reviewed_at = now(),
+         updated_at = now()
    where id = p_id
    returning profile_id into pid;
   update public.profiles
@@ -175,64 +311,6 @@ as $$
   where public.is_admin();
 $$;
 grant execute on function public.admin_settings() to authenticated;
-
--- ---------- Уведомление в Discord ----------
-create or replace function private.notify_discord(p_payload jsonb)
-returns void
-language plpgsql
-security definer set search_path = public, private
-as $$
-declare
-  hook text;
-begin
-  select value into hook from private.settings where key = 'discord_webhook';
-  if hook is null then return; end if;
-  perform net.http_post(url := hook, body := p_payload, headers := '{"Content-Type": "application/json"}'::jsonb);
-exception when others then
-  -- уведомление не должно ломать отправку заявки
-  raise warning 'discord notify failed: %', sqlerrm;
-end;
-$$;
-
-create or replace function private.on_application_pending()
-returns trigger
-language plpgsql
-security definer set search_path = public, private
-as $$
-declare
-  nick text;
-  shots jsonb := '[]'::jsonb;
-begin
-  if new.status <> 'pending' then return new; end if;
-  if tg_op = 'UPDATE' and old.status = 'pending' and old.updated_at = new.updated_at then return new; end if;
-
-  select nickname into nick from public.profiles where id = new.profile_id;
-
-  perform private.notify_discord(jsonb_build_object(
-    'username', 'DreamWorld',
-    'embeds', jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
-      'title', case when tg_op = 'INSERT' then '📩 Новая заявка' else '🔁 Заявка отправлена повторно' end,
-      'url', 'https://dreamworld-mc.github.io/app/admin',
-      'color', 16765503,
-      'thumbnail', jsonb_build_object('url', 'https://mc-heads.net/avatar/' || nick || '/64'),
-      'fields', jsonb_build_array(
-        jsonb_build_object('name', 'Ник', 'value', nick),
-        jsonb_build_object('name', 'Откуда узнал и планы', 'value', left(new.plans, 1000)),
-        jsonb_build_object('name', 'О себе', 'value', left(new.about, 1000)),
-        jsonb_build_object('name', 'Скриншоты', 'value', coalesce(array_length(new.screenshots, 1), 0)::text)
-      ),
-      'image', case when array_length(new.screenshots, 1) > 0 then jsonb_build_object('url', new.screenshots[1]) else null end,
-      'footer', jsonb_build_object('text', 'Открой админ-панель на сайте, чтобы принять или отклонить')
-    )))
-  ));
-  return new;
-end;
-$$;
-
-drop trigger if exists applications_notify on public.applications;
-create trigger applications_notify
-  after insert or update on public.applications
-  for each row execute function private.on_application_pending();
 
 -- Тестовое уведомление из админ-панели
 create or replace function public.admin_test_webhook()

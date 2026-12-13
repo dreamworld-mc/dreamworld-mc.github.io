@@ -1,10 +1,10 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { isDemo } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { NICK_RE } from '../lib/format'
 import { OWNER_NICK } from '../lib/api'
-import { ApplicationFields, emptyDraft, validateDraft } from '../components/ApplicationFields'
+import { ApplicationFields, draftProblems, emptyDraft, type ApplicationDraft } from '../components/ApplicationFields'
 import dwLogo from '../assets/brand/dw.webp'
 
 function useAfterLogin() {
@@ -99,29 +99,52 @@ export function Login() {
   )
 }
 
+// Черновик заявки сохраняется в браузере, чтобы ответы не пропали, если закрыть страницу
+const DRAFT_KEY = 'dw-apply-draft'
+function loadDraft(): { nickname: string; draft: ApplicationDraft } {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')
+    return {
+      nickname: d.nickname ?? '',
+      draft: { ...emptyDraft(), plans: d.plans ?? '', about: d.about ?? '', agree: Boolean(d.agree) },
+    }
+  } catch {
+    return { nickname: '', draft: emptyDraft() }
+  }
+}
+
 export function Register() {
   const { userId, signUp } = useAuth()
   const nav = useNavigate()
-  const [nickname, setNickname] = useState('')
+  const [initial] = useState(loadDraft)
+  const [nickname, setNickname] = useState(initial.nickname)
   const [password, setPassword] = useState('')
-  const [draft, setDraft] = useState(emptyDraft)
+  const [draft, setDraft] = useState(initial.draft)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    const { plans, about, agree } = draft
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ nickname, plans, about, agree }))
+  }, [nickname, draft])
+
   if (userId) return <Navigate to="/app" replace />
+
+  const nick = nickname.trim()
+  const missing = [
+    ...(NICK_RE.test(nick) ? [] : ['ник']),
+    ...(password.length >= 8 ? [] : ['пароль от 8 символов']),
+    ...draftProblems(draft),
+  ]
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (missing.length) return
     setError('')
-    const nick = nickname.trim()
-    if (!NICK_RE.test(nick)) return setError('Ник: от 3 до 16 символов — латиница, цифры и _')
-    if (password.length < 8) return setError('Пароль должен быть не короче 8 символов')
-    const bad = validateDraft(draft)
-    if (bad) return setError(bad)
-
     setBusy(true)
     try {
       await signUp(nick, password, { plans: draft.plans.trim(), about: draft.about.trim(), files: draft.files })
+      localStorage.removeItem(DRAFT_KEY)
       nav('/app', { replace: true })
     } catch (err) {
       setError((err as Error).message)
@@ -134,7 +157,7 @@ export function Register() {
     <AuthCard
       wide
       title="Заявка на сервер"
-      lead="Будем рады, если ты коротко расскажешь о себе — чем увлекаешься, откуда узнал о сервере и почему хочешь присоединиться. Заявку рассмотрит администрация, а статус ты увидишь в кабинете."
+      lead="Будем рады, если ты коротко расскажешь о себе — чем увлекаешься, откуда узнал о сервере и почему хочешь присоединиться. Заявку рассмотрит администрация. Её статус и вопросы администрации ты увидишь, войдя на сайт по нику и паролю."
     >
       <form className="form" onSubmit={submit}>
         <DemoNote />
@@ -152,7 +175,11 @@ export function Register() {
                 autoCapitalize="off"
                 spellCheck={false}
               />
-              <small className="muted">Точно как в игре — по нему тебя добавят на сервер</small>
+              <small className={nick && !NICK_RE.test(nick) ? 'field__bad' : 'muted'}>
+                {nick && !NICK_RE.test(nick)
+                  ? 'От 3 до 16 символов: латиница, цифры и _'
+                  : 'Точно как в игре — по нему тебя добавят на сервер'}
+              </small>
             </label>
             <label className="field">
               <span>Пароль для сайта</span>
@@ -175,9 +202,10 @@ export function Register() {
         </fieldset>
 
         {error && <div className="alert alert--error">{error}</div>}
-        <button className="btn btn--primary btn--block" disabled={busy}>
+        <button className="btn btn--primary btn--block" disabled={busy || missing.length > 0}>
           {busy ? 'Отправляем…' : 'Отправить заявку'}
         </button>
+        {missing.length > 0 && <p className="form__missing">Осталось заполнить: {missing.join(', ')}</p>}
       </form>
       <p className="muted small center">
         Уже подавал заявку? <Link to="/login">Войти</Link>

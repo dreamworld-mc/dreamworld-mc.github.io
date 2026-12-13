@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Link } from 'react-router-dom'
 import { SITE } from '../../config'
 import { useAuth } from '../../lib/auth'
-import { getMyApplication, submitApplication } from '../../lib/api'
+import { getMyApplication, listMessages, markApplicationSeen, replyApplication, submitApplication } from '../../lib/api'
 import { formatDate } from '../../lib/format'
-import type { Application } from '../../lib/types'
+import type { Application, ApplicationMessage } from '../../lib/types'
+import { Composer, Thread } from '../../components/Thread'
 import { Icon } from '../../components/Icon'
 import { LinkCode } from '../../components/LinkCode'
-import { ApplicationFields, emptyDraft, validateDraft, type ApplicationDraft } from '../../components/ApplicationFields'
+import { ApplicationFields, draftProblems, emptyDraft, type ApplicationDraft } from '../../components/ApplicationFields'
 import dwLogo from '../../assets/brand/dw.webp'
 
 const ext = { target: '_blank', rel: 'noreferrer' }
@@ -75,10 +76,20 @@ function ApplicationSummary({ app }: { app: Application }) {
   )
 }
 
+const STATUS_VIEW = {
+  pending: { tag: 'На рассмотрении', cls: 'tag--gold', icon: 'mail' as const },
+  question: { tag: 'Нужен твой ответ', cls: 'tag--red', icon: 'chat' as const },
+  rejected: { tag: 'Отклонена', cls: 'tag--red', icon: 'ban' as const },
+  approved: { tag: 'Одобрена', cls: 'tag--green', icon: 'mail' as const },
+}
+
 /** Экран для тех, чья заявка ещё не одобрена (или кто заблокирован) */
 export function ApplicationGate() {
   const { userId, profile, refreshProfile } = useAuth()
   const [app, setApp] = useState<Application | null | undefined>(undefined)
+  const [messages, setMessages] = useState<ApplicationMessage[]>([])
+  // момент, после которого сообщения считаются новыми (фиксируем при первом открытии)
+  const [seenAt, setSeenAt] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<ApplicationDraft>(emptyDraft)
   const [error, setError] = useState('')
@@ -86,18 +97,37 @@ export function ApplicationGate() {
 
   const load = useCallback(async () => {
     if (!userId) return
-    setApp(await getMyApplication(userId))
+    const a = await getMyApplication(userId)
+    setApp(a)
+    setMessages(a ? await listMessages(a.id) : [])
+    if (a) setSeenAt((prev) => prev ?? a.player_seen_at)
   }, [userId])
 
   useEffect(() => {
     load()
   }, [load])
 
-  // заявку могут одобрить в любой момент — проверяем раз в 30 секунд
+  // заявку могут одобрить или задать вопрос в любой момент — проверяем раз в 20 секунд
   useEffect(() => {
-    const t = setInterval(refreshProfile, 30_000)
+    const t = setInterval(() => {
+      load()
+      refreshProfile()
+    }, 20_000)
     return () => clearInterval(t)
-  }, [refreshProfile])
+  }, [load, refreshProfile])
+
+  // новые сообщения: число во вкладке браузера, затем отмечаем прочитанными
+  const unread = messages.filter((m) => m.from_admin && seenAt && m.created_at > seenAt).length
+  const lastAdminMsg = messages.filter((m) => m.from_admin).at(-1)?.created_at
+  useEffect(() => {
+    document.title = unread ? `(${unread}) Новое сообщение — DreamWorld` : 'DreamWorld — твой второй дом!'
+    return () => {
+      document.title = 'DreamWorld — твой второй дом!'
+    }
+  }, [unread])
+  useEffect(() => {
+    if (userId && app && lastAdminMsg && lastAdminMsg > app.player_seen_at) markApplicationSeen(userId)
+  }, [userId, app, lastAdminMsg])
 
   if (!profile || app === undefined) return <div className="app-loading">Загрузка…</div>
 
@@ -108,8 +138,7 @@ export function ApplicationGate() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const bad = validateDraft(draft)
-    if (bad) return setError(bad)
+    if (draftProblems(draft).length) return
     setError('')
     setBusy(true)
     try {
@@ -131,7 +160,7 @@ export function ApplicationGate() {
   if (profile.status === 'banned') {
     return (
       <GateShell>
-        <div className="panel gate__card">
+        <div className="panel gate__card gate__card--red">
           <span className="tag tag--red">Доступ закрыт</span>
           <h1>Аккаунт заблокирован</h1>
           <p className="muted">
@@ -148,20 +177,21 @@ export function ApplicationGate() {
 
   // форма: заявки нет вовсе, либо игрок решил её исправить
   if (!app || editing) {
+    const missing = draftProblems(draft)
     return (
       <GateShell>
         <div className="panel gate__card">
           <h1>{app ? 'Изменить заявку' : 'Заполни заявку'}</h1>
           <p className="muted">
             {app
-              ? 'Исправь ответы и отправь заявку снова — администрация увидит её как новую.'
+              ? 'Исправь ответы и отправь заявку снова — администрация получит уведомление.'
               : 'Чтобы попасть на сервер, расскажи немного о себе. Заявку рассмотрит администрация.'}
           </p>
           <form className="form" onSubmit={submit}>
             <ApplicationFields value={draft} onChange={setDraft} />
             {error && <div className="alert alert--error">{error}</div>}
             <div className="form__row">
-              <button className="btn btn--primary" disabled={busy}>
+              <button className="btn btn--primary" disabled={busy || missing.length > 0}>
                 {busy ? 'Отправляем…' : 'Отправить заявку'}
               </button>
               {app && (
@@ -170,43 +200,66 @@ export function ApplicationGate() {
                 </button>
               )}
             </div>
+            {missing.length > 0 && <p className="form__missing">Осталось заполнить: {missing.join(', ')}</p>}
           </form>
         </div>
       </GateShell>
     )
   }
 
+  const view = STATUS_VIEW[app.status]
   const rejected = app.status === 'rejected'
+  const question = app.status === 'question'
+  const canWrite = app.status === 'pending' || question
+
   return (
     <GateShell>
-      <div className={`panel gate__card ${rejected ? 'gate__card--red' : ''}`}>
+      <div className={`panel gate__card ${rejected || question ? 'gate__card--red' : ''}`}>
         <div className="gate__status">
-          <span className={`gate__icon ${rejected ? 'is-red' : ''}`}>
-            <Icon name={rejected ? 'ban' : 'mail'} size={26} />
+          <span className={`gate__icon ${rejected || question ? 'is-red' : ''}`}>
+            <Icon name={view.icon} size={26} />
           </span>
           <div>
-            <span className={`tag ${rejected ? 'tag--red' : 'tag--gold'}`}>{rejected ? 'Отклонена' : 'На рассмотрении'}</span>
-            <h1>{rejected ? 'Заявка отклонена' : `Спасибо, ${profile.nickname}!`}</h1>
+            <span className={`tag ${view.cls}`}>{view.tag}</span>
+            <h1>
+              {rejected
+                ? 'Заявка отклонена'
+                : question
+                  ? 'У администрации есть вопрос'
+                  : `Спасибо, ${profile.nickname}!`}
+            </h1>
           </div>
         </div>
-        {rejected ? (
-          <>
-            {app.review_comment ? (
-              <div className="review-comment">
-                <span className="muted small">Комментарий администрации</span>
-                <p>{app.review_comment}</p>
-              </div>
-            ) : null}
-            <p className="muted">Ты можешь исправить заявку и отправить её снова.</p>
-          </>
-        ) : (
-          <p className="muted">
-            Заявка отправлена и ждёт проверки. Администрация рассмотрит её в ближайшее время — как только её одобрят,
-            здесь откроется кабинет игрока.
-          </p>
-        )}
+        <p className="muted">
+          {rejected
+            ? 'Посмотри сообщение администрации ниже. Ты можешь исправить заявку и отправить её снова.'
+            : question
+              ? 'Ответь в переписке ниже — после этого заявку рассмотрят дальше.'
+              : 'Заявка отправлена и ждёт проверки. Если у администрации появятся вопросы, они придут сюда — загляни на сайт чуть позже. Как только заявку одобрят, здесь откроется кабинет игрока.'}
+        </p>
 
-        <details className="gate__details" open={rejected}>
+        <section className="gate__chat">
+          <h2>
+            Переписка с администрацией {unread > 0 && <b className="seg__badge">{unread}</b>}
+          </h2>
+          {messages.length > 0 ? (
+            <Thread messages={messages} viewer="player" nickname={profile.nickname} unreadAfter={seenAt ?? undefined} />
+          ) : (
+            <p className="muted small gate__empty">Сообщений пока нет. Если появятся вопросы — ты увидишь их здесь.</p>
+          )}
+          {canWrite && (
+            <Composer
+              placeholder={question ? 'Твой ответ' : 'Написать администрации'}
+              label={question ? 'Ответить' : 'Отправить'}
+              onSend={async (text) => {
+                await replyApplication(profile.id, text)
+                await load()
+              }}
+            />
+          )}
+        </section>
+
+        <details className="gate__details">
           <summary>Твоя заявка</summary>
           <ApplicationSummary app={app} />
         </details>

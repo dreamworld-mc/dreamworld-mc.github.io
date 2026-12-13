@@ -3,7 +3,9 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
 import { isDemo } from '../../lib/supabase'
 import {
+  askApplicant,
   getSettings,
+  listMessages,
   listApplications,
   listPlayers,
   reviewApplication,
@@ -12,18 +14,21 @@ import {
   updatePlayer,
 } from '../../lib/api'
 import { formatDate, headUrl } from '../../lib/format'
-import type { Application, ApplicationStatus, PlayerStatus, Profile, Role } from '../../lib/types'
+import type { Application, ApplicationMessage, ApplicationStatus, PlayerStatus, Profile, Role } from '../../lib/types'
 import { Icon } from '../../components/Icon'
+import { Thread } from '../../components/Thread'
 
 type Tab = 'apps' | 'players' | 'settings'
 
 const APP_STATUS: Record<ApplicationStatus, { label: string; cls: string }> = {
-  pending: { label: 'Ожидает', cls: 'tag--gold' },
+  pending: { label: 'Ждёт решения', cls: 'tag--gold' },
+  question: { label: 'Вопрос задан', cls: 'tag--light' },
   approved: { label: 'Одобрена', cls: 'tag--green' },
   rejected: { label: 'Отклонена', cls: 'tag--red' },
 }
 const FILTER_LABEL: Record<ApplicationStatus, string> = {
-  pending: 'Ожидают',
+  pending: 'Новые',
+  question: 'Ждём ответа',
   approved: 'Одобренные',
   rejected: 'Отклонённые',
 }
@@ -94,7 +99,7 @@ function Applications({ apps, reload }: { apps: Application[]; reload: () => Pro
     <>
       <div className="feed-head">
         <div className="filters">
-        {(['pending', 'approved', 'rejected'] as const).map((s) => (
+        {(['pending', 'question', 'approved', 'rejected'] as const).map((s) => (
           <button key={s} className={`chip ${filter === s ? 'is-active' : ''}`} onClick={() => setFilter(s)}>
             {FILTER_LABEL[s]}
             <span className="chip__count">{count(s)}</span>
@@ -123,25 +128,39 @@ function Applications({ apps, reload }: { apps: Application[]; reload: () => Pro
 
 function ApplicationCard({ app, reload }: { app: Application; reload: () => Promise<void> }) {
   const nick = app.profile?.nickname ?? '?'
-  const [comment, setComment] = useState(app.review_comment ?? '')
+  const [messages, setMessages] = useState<ApplicationMessage[]>([])
+  const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
-  const decided = app.status !== 'pending'
-  const [open, setOpen] = useState(!decided)
+  const decided = app.status === 'approved' || app.status === 'rejected'
+  const [open, setOpen] = useState(app.status === 'pending')
 
-  const decide = async (approve: boolean) => {
+  const loadMessages = useCallback(async () => {
+    setMessages(await listMessages(app.id))
+  }, [app.id])
+  useEffect(() => {
+    loadMessages()
+  }, [loadMessages, app.updated_at])
+
+  // игрок ответил, а мы ещё не отреагировали
+  const replied = app.status === 'pending' && messages.length > 0 && !messages[messages.length - 1].from_admin
+
+  const act = async (fn: () => Promise<void>) => {
     setBusy(true)
     setError('')
     try {
-      await reviewApplication(app.id, approve, comment)
+      await fn()
+      setText('')
       await reload()
+      await loadMessages()
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setBusy(false)
     }
   }
+
   const cmd = `whitelist add ${nick}`
   const copy = () => {
     navigator.clipboard?.writeText(cmd)
@@ -157,6 +176,7 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
           <b>{nick}</b>
           <small>{formatDate(app.updated_at)}</small>
         </span>
+        {replied && <span className="tag tag--gold">Новый ответ</span>}
         <span className={`tag ${APP_STATUS[app.status].cls}`}>{APP_STATUS[app.status].label}</span>
         <span className={`appcard__chev ${open ? 'is-open' : ''}`}>›</span>
       </button>
@@ -181,6 +201,13 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
             </div>
           )}
 
+          {messages.length > 0 && (
+            <div className="appcard__q">
+              <h4>Переписка</h4>
+              <Thread messages={messages} viewer="admin" nickname={nick} />
+            </div>
+          )}
+
           {app.status === 'approved' && (
             <div className="appcard__wl">
               <span className="muted small">Добавь игрока в белый список на сервере:</span>
@@ -192,23 +219,36 @@ function ApplicationCard({ app, reload }: { app: Application; reload: () => Prom
           )}
 
           <label className="field">
-            <span>Комментарий для игрока {decided ? '' : '— по желанию'}</span>
+            <span>Сообщение игроку</span>
             <textarea
               rows={2}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Например, что стоит дописать в заявке"
+              maxLength={2000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={decided ? 'Можно приложить к новому решению' : 'Задай вопрос или уточни что-нибудь'}
             />
+            <small className="muted">
+              Игрок увидит сообщение у себя на сайте. При одобрении или отклонении текст уйдёт вместе с решением.
+            </small>
           </label>
           {error && <div className="alert alert--error">{error}</div>}
           <div className="form__row">
+            {!decided && (
+              <button
+                className="btn btn--small"
+                disabled={busy || !text.trim()}
+                onClick={() => act(() => askApplicant(app.id, text))}
+              >
+                <Icon name="chat" size={14} /> Задать вопрос
+              </button>
+            )}
             {app.status !== 'approved' && (
-              <button className="btn btn--primary btn--small" disabled={busy} onClick={() => decide(true)}>
+              <button className="btn btn--primary btn--small" disabled={busy} onClick={() => act(() => reviewApplication(app.id, true, text))}>
                 ✓ Одобрить
               </button>
             )}
             {app.status !== 'rejected' && (
-              <button className="btn btn--danger btn--small" disabled={busy} onClick={() => decide(false)}>
+              <button className="btn btn--danger btn--small" disabled={busy} onClick={() => act(() => reviewApplication(app.id, false, text))}>
                 ✕ Отклонить
               </button>
             )}

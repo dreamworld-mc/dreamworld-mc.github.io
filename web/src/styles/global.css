@@ -3002,3 +3002,152 @@ h3 {
 .appcard__cmd span {
   flex: none;
 }
+
+/* Неактивная кнопка — серая, без жёлтого */
+.btn--primary:disabled,
+.btn:disabled {
+  opacity: 1;
+  color: var(--dim);
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  box-shadow: 0 4px 0 #000;
+  filter: none;
+}
+.btn--small:disabled {
+  box-shadow: 0 3px 0 #000;
+}
+.form__missing {
+  margin: -6px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--dim);
+}
+.field__bad {
+  color: #ff8a84;
+}
+
+/* Переписка по заявке */
+.gate__chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.gate__chat h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+.gate__empty {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+}
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.msg {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 88%;
+  animation: fade-up 0.3s var(--ease-out) both;
+}
+.msg--mine {
+  align-self: flex-end;
+}
+.msg__ava {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 2px;
+}
+.msg__bubble {
+  padding: 8px 12px 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+}
+.msg--mine .msg__bubble {
+  background: rgba(255, 210, 63, 0.1);
+  border-color: rgba(255, 210, 63, 0.35);
+}
+.msg.is-new .msg__bubble {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 1px var(--yellow);
+}
+.msg__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--yellow);
+}
+.msg--mine .msg__who {
+  display: none;
+}
+.msg__new {
+  padding: 0 5px;
+  font-size: 0.68rem;
+  line-height: 16px;
+  text-transform: uppercase;
+  color: #111;
+  background: var(--yellow);
+}
+.msg__bubble p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msg__bubble time {
+  display: block;
+  text-align: right;
+  font-size: 0.7rem;
+  color: var(--dim);
+}
+.composer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.15s;
+}
+.composer textarea:focus {
+  border-color: var(--yellow);
+}
+.composer .alert {
+  width: 100%;
+}
+.appcard__head .tag {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .appcard__head {
+    flex-wrap: wrap;
+  }
+  .appcard__who {
+    flex-basis: calc(100% - 80px);
+  }
+}

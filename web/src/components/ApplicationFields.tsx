@@ -16,12 +16,15 @@ export const emptyDraft = (): ApplicationDraft => ({ plans: '', about: '', files
 const MAX_SHOTS = 3
 const MAX_SIZE = 5 * 1024 * 1024
 
-/** Проверка перед отправкой: вернёт текст ошибки или пустую строку */
-export function validateDraft(d: ApplicationDraft) {
-  if (d.plans.trim().length < 10) return 'Расскажи чуть подробнее, откуда узнал о сервере и какие у тебя планы.'
-  if (d.about.trim().length < 10) return 'Напиши пару предложений о себе.'
-  if (!d.agree) return 'Подтверди, что прочитал Конституцию сервера.'
-  return ''
+export const MIN_TEXT = 10
+
+/** Что ещё не заполнено — пустой список, если можно отправлять */
+export function draftProblems(d: ApplicationDraft) {
+  const out: string[] = []
+  if (d.plans.trim().length < MIN_TEXT) out.push('откуда узнал о сервере и планы')
+  if (d.about.trim().length < MIN_TEXT) out.push('пару слов о себе')
+  if (!d.agree) out.push('согласие с Конституцией')
+  return out
 }
 
 // Поля заявки — те же вопросы, что в боте Telegram
@@ -49,7 +52,7 @@ export function ApplicationFields({ value, onChange }: { value: ApplicationDraft
           maxLength={2000}
           value={value.plans}
           onChange={(e) => set({ plans: e.target.value })}
-          placeholder="Например: увидел пост в Telegram, хочу построить дом у моря и открыть магазин"
+          placeholder="Где нашёл сервер и чем хочешь заниматься в игре"
         />
       </label>
       <label className="field">
@@ -59,7 +62,7 @@ export function ApplicationFields({ value, onChange }: { value: ApplicationDraft
           maxLength={2000}
           value={value.about}
           onChange={(e) => set({ about: e.target.value })}
-          placeholder="Чем увлекаешься, как давно играешь, что любишь строить"
+          placeholder="Чем увлекаешься, как давно играешь в Minecraft, что умеешь"
         />
       </label>
 

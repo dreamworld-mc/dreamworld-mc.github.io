@@ -24,7 +24,7 @@ export interface NewsPost {
   author?: { nickname: string } | null
 }
 
-export type ApplicationStatus = 'pending' | 'approved' | 'rejected'
+export type ApplicationStatus = 'pending' | 'question' | 'approved' | 'rejected'
 
 export interface Application {
   id: string
@@ -33,9 +33,17 @@ export interface Application {
   about: string
   screenshots: string[]
   status: ApplicationStatus
-  review_comment: string | null
   reviewed_at: string | null
+  player_seen_at: string
   created_at: string
   updated_at: string
   profile?: { nickname: string } | null
+}
+
+export interface ApplicationMessage {
+  id: string
+  application_id: string
+  from_admin: boolean
+  body: string
+  created_at: string
 }
