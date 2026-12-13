@@ -6,16 +6,20 @@ export const SITE = {
     'Небольшой дружный сервер, где строят города, торгуют, прокладывают дороги в Аду и вместе пишут историю мира.',
   // Адрес сервера, который игроки копируют на главной
   serverIp: 'play.dreamworld.ru',
-  version: 'Java 1.21',
+  version: '26.2',
+  loader: 'Fabric',
   links: {
     discord: 'https://discord.gg/xuc9dnG6m9',
     telegram: 'https://t.me/DreamWorldNews',
   },
-  // Сборка (модпак). Пока url пустой — кнопка показывает «Скоро».
+  // Сборка (модпак). Если url пустой — кнопка показывает «Скоро».
   modpack: {
-    url: '',
+    url: 'https://modrinth.com/modpack/dreamworld',
+    mirror: 'https://drive.google.com/drive/folders/1cgmWH6GWgOsSkNiaaANyo4UHl22B9mhN',
     label: 'Скачать сборку',
     note: 'Готовая сборка с модами и настройками сервера',
+    // Версия сборки на Modrinth — обновляй при выходе новой
+    packVersion: '6.0',
   },
   // Скриншоты для главной: положи файлы в web/public/screens/ и перечисли здесь,
   // например { src: 'screens/spawn.jpg', caption: 'Спавн' }. Пусто — блок скрыт.

@@ -40,6 +40,18 @@ export function Landing() {
             <ModpackButton />
             <CopyIp ip={SITE.serverIp} />
           </div>
+          {SITE.modpack.mirror && (
+            <p className="hero__mirror">
+              Fabric {SITE.version} · версия {SITE.modpack.packVersion} ·{' '}
+              <a href={SITE.modpack.url} target="_blank" rel="noreferrer">
+                Modrinth
+              </a>{' '}
+              · зеркало:{' '}
+              <a href={SITE.modpack.mirror} target="_blank" rel="noreferrer">
+                Google Диске
+              </a>
+            </p>
+          )}
           <ServerStatusCard />
         </div>
       </section>
@@ -67,7 +79,13 @@ export function Landing() {
             <div className="step">
               <div className="step__n display">01</div>
               <h3>Установи сборку</h3>
-              <p>{SITE.modpack.note}. Версия {SITE.version}.</p>
+              <p>
+                {SITE.modpack.note}. Проще всего через{' '}
+                <a href="https://modrinth.com/app" target="_blank" rel="noreferrer">
+                  Modrinth App
+                </a>{' '}
+                или Prism Launcher: импортируй сборку и запусти.
+              </p>
             </div>
             <div className="step">
               <div className="step__n display">02</div>
