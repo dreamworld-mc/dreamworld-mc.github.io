@@ -51,6 +51,7 @@ update profiles set role = 'admin' where nickname = 'ТвойНик';
 
 ## Публикация
 
-Сайт — статический, его можно бесплатно разместить на Vercel или Netlify:
+Сайт публикуется автоматически на GitHub Pages (https://dreamworld-mc.github.io) при каждом push в `main`.
+Также его можно разместить на Vercel или Netlify:
 укажи папку `web`, команду сборки `npm run build`, папку результата `dist`
 и добавь переменные `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY`.
