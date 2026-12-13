@@ -3,7 +3,7 @@ import { ComingSoon } from '../components/ComingSoon'
 
 export const NetherMap = () => (
   <ComingSoon
-    icon="🔥"
+    icon="flame"
     title="Карта Ада"
     description="Схема адских дорог в стиле карты метро: ветки, станции у баз игроков и пересадочные узлы."
     features={[
@@ -17,7 +17,7 @@ export const NetherMap = () => (
 
 export const Bank = () => (
   <ComingSoon
-    icon="💰"
+    icon="coin"
     title="Банк"
     description="Банковская система сервера: счета игроков, переводы и прозрачная история операций."
     features={[
@@ -31,7 +31,7 @@ export const Bank = () => (
 
 export const Messenger = () => (
   <ComingSoon
-    icon="✉️"
+    icon="chat"
     title="Мессенджер"
     description="Общайся с игроками прямо на сайте — даже когда их нет в игре."
     features={[
@@ -45,7 +45,7 @@ export const Messenger = () => (
 
 export const Stats = () => (
   <ComingSoon
-    icon="📊"
+    icon="chart"
     title="Статистика"
     description="Игровая статистика и рейтинги, которые плагин будет присылать с сервера."
     features={[
@@ -61,7 +61,7 @@ export const NotFound = () => (
   <div className="container page center">
     <h1 className="page-title display">404</h1>
     <p className="lead">Похоже, этот чанк ещё не сгенерирован.</p>
-    <Link to="/" className="btn btn--green">
+    <Link to="/" className="btn btn--primary">
       На главную
     </Link>
   </div>

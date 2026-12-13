@@ -14,25 +14,25 @@ export function ServerStatusCard() {
   }[state]
 
   return (
-    <div className="panel status-card">
-      <div className="status-card__row">
+    <div className="status">
+      <div className="status__row">
         <span className={`dot dot--${state}`} />
-        <span className="pixel">{label}</span>
+        <span>{label}</span>
         {status?.online && (
-          <span className="status-card__count">
+          <span className="status__count">
             {status.players} / {status.max}
           </span>
         )}
       </div>
       {status?.online && status.names.length > 0 && (
-        <div className="status-card__heads">
+        <div className="status__heads">
           {status.names.slice(0, 12).map((n) => (
             <img key={n} src={headUrl(n, 32)} alt={n} title={n} width={28} height={28} />
           ))}
         </div>
       )}
       {status?.online && status.names.length === 0 && status.players === 0 && (
-        <p className="muted small">Сейчас никого нет — самое время зайти первым!</p>
+        <p className="status__hint">Сейчас никого нет — самое время зайти первым!</p>
       )}
     </div>
   )

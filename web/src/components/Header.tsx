@@ -24,7 +24,7 @@ export function Header() {
       <div className="container header__inner">
         <Link to="/" className="header__brand" onClick={() => setOpen(false)}>
           <img src={dwLogo} alt="" width={50} height={32} className="header__logo" />
-          <span className="display">{SITE.name}</span>
+          <span className="header__name">{SITE.name}</span>
         </Link>
 
         <nav className={`header__nav ${open ? 'is-open' : ''}`}>

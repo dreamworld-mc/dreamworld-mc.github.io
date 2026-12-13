@@ -36,7 +36,7 @@ export function Login() {
   return (
     <div className="container page auth">
       <form className="panel form auth__card" onSubmit={submit}>
-        <h1 className="display">Вход</h1>
+        <h1 className="display auth__title">Вход</h1>
         <DemoNotice />
         <label className="field">
           <span>Почта</span>
@@ -53,7 +53,7 @@ export function Login() {
           />
         </label>
         {error && <div className="alert alert--error">{error}</div>}
-        <button className="btn btn--green btn--block" disabled={busy || isDemo}>
+        <button className="btn btn--primary btn--block" disabled={busy || isDemo}>
           Войти
         </button>
         <p className="muted small center">
@@ -104,7 +104,7 @@ export function Register() {
   return (
     <div className="container page auth">
       <form className="panel form auth__card" onSubmit={submit}>
-        <h1 className="display">Регистрация</h1>
+        <h1 className="display auth__title">Регистрация</h1>
         <DemoNotice />
         <label className="field">
           <span>Ник в Minecraft</span>
@@ -128,7 +128,7 @@ export function Register() {
         </label>
         {error && <div className="alert alert--error">{error}</div>}
         {info && <div className="alert alert--ok">{info}</div>}
-        <button className="btn btn--green btn--block" disabled={busy || isDemo}>
+        <button className="btn btn--primary btn--block" disabled={busy || isDemo}>
           Создать аккаунт
         </button>
         <p className="muted small center">

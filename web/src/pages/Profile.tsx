@@ -39,8 +39,8 @@ export function Profile() {
             src={`https://mc-heads.net/body/${encodeURIComponent(profile.nickname)}/160`}
             alt={profile.nickname}
           />
-          <h1 className="pixel">{profile.nickname}</h1>
-          <span className={`tag ${profile.role === 'admin' ? 'tag--red' : profile.role === 'moderator' ? 'tag--blue' : 'tag--gray'}`}>
+          <h1>{profile.nickname}</h1>
+          <span className={`tag ${profile.role === 'admin' ? 'tag--red' : profile.role === 'moderator' ? 'tag--light' : 'tag--gray'}`}>
             {ROLE_LABEL[profile.role]}
           </span>
           <p className="muted small">На сайте с {formatDate(profile.created_at)}</p>
@@ -51,7 +51,7 @@ export function Profile() {
 
         <div className="stack">
           <section className="panel">
-            <h2 className="pixel">Привязка к серверу</h2>
+            <h2>Привязка к серверу</h2>
             {profile.minecraft_uuid ? (
               <div className="alert alert--ok">
                 ✅ Аккаунт привязан{profile.linked_at ? ` ${formatDate(profile.linked_at)}` : ''}. Статистика и
@@ -66,14 +66,14 @@ export function Profile() {
                 {code ? (
                   <div className="link-code">
                     <p>Зайди на сервер и введи в чат:</p>
-                    <code className="link-code__cmd pixel">/link {code.code}</code>
+                    <code className="link-code__cmd">/link {code.code}</code>
                     <p className="muted small">
                       Код действует до {new Date(code.expires_at).toLocaleTimeString('ru-RU')}. Страница обновится
                       сама.
                     </p>
                   </div>
                 ) : (
-                  <button className="btn btn--green" onClick={getCode}>
+                  <button className="btn btn--primary" onClick={getCode}>
                     Получить код привязки
                   </button>
                 )}
@@ -82,7 +82,7 @@ export function Profile() {
             )}
           </section>
           <section className="panel">
-            <h2 className="pixel">Скоро в профиле</h2>
+            <h2>Скоро в профиле</h2>
             <ul className="checklist">
               <li>Баланс и последние операции</li>
               <li>Игровая статистика: время, смерти, добытые ресурсы</li>

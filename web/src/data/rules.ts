@@ -1,9 +1,11 @@
+import type { IconName } from '../components/Icon'
+
 // Правила сервера. Пока хранятся в коде — легко отредактировать.
 // Позже можно перенести в базу и редактировать из админки.
 export interface RuleSection {
   id: string
   title: string
-  icon: string
+  icon: IconName
   rules: { id: string; text: string; punishment?: string }[]
 }
 
@@ -11,7 +13,7 @@ export const RULES: RuleSection[] = [
   {
     id: 'general',
     title: 'Общие положения',
-    icon: '📜',
+    icon: 'scroll',
     rules: [
       { id: '1.1', text: 'Заходя на сервер, вы соглашаетесь с правилами. Незнание правил не освобождает от ответственности.' },
       { id: '1.2', text: 'Администрация вправе принимать решения в ситуациях, не описанных в правилах.' },
@@ -21,7 +23,7 @@ export const RULES: RuleSection[] = [
   {
     id: 'chat',
     title: 'Общение',
-    icon: '💬',
+    icon: 'chat',
     rules: [
       { id: '2.1', text: 'Уважайте других игроков. Оскорбления, травля и дискриминация запрещены.', punishment: 'Мут 1–7 дней' },
       { id: '2.2', text: 'Запрещены флуд, спам и реклама сторонних проектов.', punishment: 'Мут 1 час – 1 день' },
@@ -31,7 +33,7 @@ export const RULES: RuleSection[] = [
   {
     id: 'game',
     title: 'Игровой процесс',
-    icon: '⛏️',
+    icon: 'pick',
     rules: [
       { id: '3.1', text: 'Гриферство — разрушение и порча чужих построек — запрещено.', punishment: 'Бан до 30 дней + возмещение ущерба' },
       { id: '3.2', text: 'Воровство из чужих сундуков и ферм запрещено.', punishment: 'Бан до 14 дней + возврат' },
@@ -43,7 +45,7 @@ export const RULES: RuleSection[] = [
   {
     id: 'cheats',
     title: 'Читы и баги',
-    icon: '🚫',
+    icon: 'ban',
     rules: [
       { id: '4.1', text: 'Запрещены читы, X-Ray (в т.ч. ресурспаки), автокликеры и любые модификации, дающие преимущество.', punishment: 'Перманентный бан' },
       { id: '4.2', text: 'Разрешены: оптимизация (Sodium, Iris), миникарты без отображения мобов и пещер, шейдеры.' },
@@ -53,7 +55,7 @@ export const RULES: RuleSection[] = [
   {
     id: 'economy',
     title: 'Экономика и торговля',
-    icon: '💎',
+    icon: 'coin',
     rules: [
       { id: '5.1', text: 'Обман при торговле и сделках запрещён.', punishment: 'Бан до 14 дней + возврат' },
       { id: '5.2', text: 'Все крупные сделки рекомендуется проводить через банк на сайте — так их можно проверить.' },

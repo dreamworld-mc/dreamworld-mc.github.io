@@ -81,14 +81,14 @@ function NewsEditor({ onCreated }: { onCreated: () => void }) {
 
   if (!open)
     return (
-      <button className="btn btn--green editor-toggle" onClick={() => setOpen(true)}>
+      <button className="btn btn--primary editor-toggle" onClick={() => setOpen(true)}>
         + Написать новость
       </button>
     )
 
   return (
     <form className="panel form" onSubmit={submit}>
-      <h3 className="pixel">Новая публикация</h3>
+      <h3>Новая публикация</h3>
       <label className="field">
         <span>Заголовок</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} />
@@ -115,7 +115,7 @@ function NewsEditor({ onCreated }: { onCreated: () => void }) {
       </div>
       {error && <div className="alert alert--error">{error}</div>}
       <div className="form__row">
-        <button className="btn btn--green" disabled={busy}>
+        <button className="btn btn--primary" disabled={busy}>
           Опубликовать
         </button>
         <button type="button" className="btn" onClick={() => setOpen(false)}>

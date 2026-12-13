@@ -12,7 +12,6 @@
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.1",
     "@fontsource/rubik": "^5.3.1",
-    "@fontsource/tiny5": "^5.3.2",
     "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
