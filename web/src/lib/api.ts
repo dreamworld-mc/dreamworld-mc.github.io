@@ -164,7 +164,7 @@ export const MAX_VIDEO_MB = 50
 /** Ссылка ведёт на видео? (по расширению; в демо видео помечены #video) */
 export const isVideoUrl = (url: string) => /\.(mp4|webm|mov)(\?|$)/i.test(url) || url.endsWith('#video')
 
-async function uploadAttachments(userId: string, files: File[]) {
+export async function uploadAttachments(userId: string, files: File[]) {
   if (!supabase) {
     // демо: фото сохраняем уменьшенными, видео — только до перезагрузки страницы
     return Promise.all(
@@ -484,7 +484,8 @@ export async function telegramUnlink() {
 export async function adminSetupTelegram(token: string) {
   if (!supabase) throw new Error('В демо-режиме бот не подключается')
   const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/telegram-bot`
-  const { error } = await supabase.rpc('admin_setup_telegram', { p_token: token, p_webhook_url: url })
+  // пустой токен — переподключить бота с уже сохранённым токеном
+  const { error } = await supabase.rpc('admin_setup_telegram', { p_token: token.trim() || null, p_webhook_url: url })
   if (error) throw new Error(/bad token/.test(error.message) ? 'Это не похоже на токен бота. Скопируй его из @BotFather целиком.' : error.message)
 }
 

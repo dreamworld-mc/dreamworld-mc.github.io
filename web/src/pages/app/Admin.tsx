@@ -632,6 +632,8 @@ function TelegramSettings() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [group, setGroup] = useState<string | null>(null)
+  const [channel, setChannel] = useState('')
+  const [savedChannel, setSavedChannel] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -641,6 +643,9 @@ function TelegramSettings() {
       const w = await adminGetSetting('telegram_welcome')
       setWelcome(w)
       setSavedWelcome(w)
+      const c = await adminGetSetting('telegram_channel')
+      setChannel(c)
+      setSavedChannel(c)
     } catch {
       /* старые версии базы без этих функций */
     }
@@ -648,6 +653,22 @@ function TelegramSettings() {
   useEffect(() => {
     load()
   }, [load])
+
+  const saveChannel = async () => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      const c = channel.trim().replace(/^https?:\/\/t\.me\//, '').replace(/^@/, '')
+      await setSetting('telegram_channel', c)
+      setChannel(c)
+      setSavedChannel(c)
+      setMsg({ ok: true, text: 'Канал сохранён' })
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const connect = async () => {
     setBusy(true)
@@ -795,6 +816,35 @@ function TelegramSettings() {
           {connected ? 'Переподключить' : 'Подключить'}
         </button>
       </div>
+      {connected && (
+        <div className="settings__channel">
+          <h3>Канал новостей → лента сайта</h3>
+          <p className="muted small">
+            Добавь бота администратором в канал — новые посты сами появятся в ленте вместе с фото и видео, правки тоже
+            подтянутся. Видео больше 20 МБ Telegram боту не отдаёт: у таких постов будет ссылка на канал.
+          </p>
+          <div className="form__row">
+            <label className="field settings__input">
+              <input
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
+                placeholder="DreamWorldNews"
+                autoComplete="off"
+              />
+            </label>
+            <button className="btn btn--small" disabled={busy || channel === savedChannel} onClick={saveChannel}>
+              Сохранить канал
+            </button>
+          </div>
+          <p className="muted small">
+            Если бот был подключён до появления ленты, нажми{' '}
+            <button className="linkbtn" disabled={busy} onClick={connect}>
+              обновить подключение
+            </button>{' '}
+            — без этого Telegram не будет присылать ему посты канала. Токен вводить не нужно.
+          </p>
+        </div>
+      )}
       <label className="field">
         <span>Приветствие по /start</span>
         <textarea

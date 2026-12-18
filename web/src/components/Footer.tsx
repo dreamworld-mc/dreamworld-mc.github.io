@@ -12,6 +12,7 @@ export function Footer() {
           <p>{SITE.tagline}</p>
         </div>
         <nav className="footer__nav">
+          <Link to="/news">Новости</Link>
           <Link to="/rules">Правила</Link>
           <Link to="/register">Подать заявку</Link>
           <Link to="/login">Вход</Link>

@@ -4,6 +4,7 @@ import { PublicLayout } from './components/PublicLayout'
 import { AppLayout } from './components/AppLayout'
 import { Landing } from './pages/Landing'
 import { Rules } from './pages/Rules'
+import { News } from './pages/News'
 import { Login, Register } from './pages/Auth'
 import { NotFound } from './pages/NotFound'
 import { Feed } from './pages/app/Feed'
@@ -19,6 +20,7 @@ export default function App() {
           {/* Гостевая часть */}
           <Route element={<PublicLayout />}>
             <Route index element={<Landing />} />
+            <Route path="news" element={<News />} />
             <Route path="rules" element={<Rules />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />

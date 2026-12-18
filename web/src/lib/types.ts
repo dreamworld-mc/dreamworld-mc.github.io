@@ -16,18 +16,6 @@ export interface Profile {
   created_at: string
 }
 
-export type NewsTag = 'update' | 'event' | 'important' | 'misc'
-
-export interface NewsPost {
-  id: string
-  title: string
-  body: string
-  tag: NewsTag
-  pinned: boolean
-  created_at: string
-  author?: { nickname: string } | null
-}
-
 export type ApplicationStatus = 'pending' | 'question' | 'approved' | 'rejected'
 
 export interface Application {

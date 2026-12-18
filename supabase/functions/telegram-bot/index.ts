@@ -12,6 +12,9 @@
 // Ответ на уведомление о заявке становится вопросом игроку в переписке на сайте,
 // а ответ игрока боту на этот вопрос — ответом в заявке.
 //
+// Канал новостей: добавь бота администратором в канал (@DreamWorldNews) —
+// новые посты с фото и видео сами появятся в ленте на сайте, правки тоже.
+//
 // Токен бота хранится в базе (админ-панель → Настройки), здесь его нет.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -39,10 +42,27 @@ interface Config {
   secret: string | null
   welcome: string | null
   group: number | null
+  channel: string
   admins: number[]
 }
 
 type Button = { text: string; url?: string }
+type FileRef = { file_id: string; file_size?: number; mime_type?: string }
+type ChannelPost = {
+  message_id: number
+  date: number
+  chat: { id: number; type: string; username?: string }
+  media_group_id?: string
+  text?: string
+  caption?: string
+  entities?: unknown[]
+  caption_entities?: unknown[]
+  photo?: FileRef[]
+  video?: FileRef
+  animation?: FileRef
+}
+// Бот может скачать из Telegram файл не больше 20 МБ
+const MAX_TG_FILE = 20 * 1024 * 1024
 type Msg = {
   message_id: number
   chat: { id: number; type: string; title?: string }
@@ -85,7 +105,7 @@ Deno.serve(async (req) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    return (await r.json()) as { ok: boolean; result?: { message_id: number } }
+    return (await r.json()) as { ok: boolean; result?: { message_id: number; file_path?: string } }
   }
   const say = (chat: number, text: string, extra: Record<string, unknown> = {}) =>
     tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra })
@@ -123,8 +143,70 @@ Deno.serve(async (req) => {
     await note(msg, sent.ok ? '✅ Отправлено' : '⚠️ Не удалось доставить — возможно, человек остановил бота.')
   }
 
+  /** Скачивает файл из Telegram и кладёт в хранилище сайта. Возвращает ссылку или null. */
+  const saveFile = async (f: FileRef, ext: string, mime: string, video: boolean) => {
+    if (f.file_size && f.file_size > MAX_TG_FILE) return null
+    const info = await tg('getFile', { file_id: f.file_id })
+    if (!info.ok || !info.result?.file_path) return null
+    const r = await fetch(`https://api.telegram.org/file/bot${cfg.token}/${info.result.file_path}`)
+    if (!r.ok) return null
+    const path = `channel/${crypto.randomUUID()}.${ext}`
+    const { error: upErr } = await db.storage.from('attachments').upload(path, new Uint8Array(await r.arrayBuffer()), {
+      contentType: mime,
+    })
+    if (upErr) {
+      console.error(upErr)
+      return null
+    }
+    const url = db.storage.from('attachments').getPublicUrl(path).data.publicUrl
+    return video ? `${url}#video` : url
+  }
+
+  /** Пост из канала новостей → лента сайта */
+  const channelPost = async (post: ChannelPost, edited: boolean) => {
+    const body = post.text ?? post.caption ?? ''
+    const entities = post.entities ?? post.caption_entities ?? null
+    if (edited) {
+      await db.rpc('bot_channel_edit', { p_msg_id: post.message_id, p_body: body, p_entities: entities })
+      return
+    }
+    const media: string[] = []
+    if (post.photo?.length) {
+      const big = post.photo[post.photo.length - 1]
+      const url = await saveFile(big, 'jpg', 'image/jpeg', false)
+      if (url) media.push(url)
+    }
+    const link = post.chat.username ? `https://t.me/${post.chat.username}/${post.message_id}` : null
+    let text = body
+    const vid = post.video ?? post.animation
+    if (vid) {
+      const url = await saveFile(vid, 'mp4', vid.mime_type ?? 'video/mp4', true)
+      if (url) media.push(url)
+      // слишком большое видео: оставляем ссылку на пост в канале
+      else if (link && !post.media_group_id) text = `${body}${body ? '\n\n' : ''}🎬 Видео смотри в канале: ${link}`
+    }
+    // посты без текста и без медиа (опросы, файлы, стикеры) не переносим
+    if (!text && !media.length && !post.media_group_id) return
+    await db.rpc('bot_channel_post', {
+      p_key: post.media_group_id ? `g${post.chat.id}:${post.media_group_id}` : `m${post.chat.id}:${post.message_id}`,
+      p_msg_id: post.message_id,
+      p_body: text,
+      p_entities: entities,
+      p_media: media,
+      p_url: link,
+      p_date: new Date(post.date * 1000).toISOString(),
+    })
+  }
+
   try {
     const update = await req.json()
+    const cp: ChannelPost | undefined = update.channel_post ?? update.edited_channel_post
+    if (cp) {
+      if (cp.chat.username?.toLowerCase() === cfg.channel.replace(/^@/, '').toLowerCase()) {
+        await channelPost(cp, Boolean(update.edited_channel_post))
+      }
+      return new Response('ok')
+    }
     const msg: Msg | undefined = update.message
     if (!msg) return new Response('ok')
     const chat = msg.chat.id

@@ -25,6 +25,9 @@ export function PublicLayout() {
             <span className="header__name">{SITE.name}</span>
           </Link>
           <nav className="header__nav">
+            <NavLink to="/news" className={({ isActive }) => `header__link ${isActive ? 'is-active' : ''}`}>
+              Новости
+            </NavLink>
             <NavLink to="/rules" className={({ isActive }) => `header__link ${isActive ? 'is-active' : ''}`}>
               Правила
             </NavLink>
