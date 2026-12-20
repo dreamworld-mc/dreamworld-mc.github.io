@@ -1071,3 +1071,82 @@
 .moderate .btn {
   border-radius: 999px;
 }
+
+/* ---------- Баланс форм: карточки слегка скруглены, кнопки и поля — квадратные как на всём сайте,
+   «пилюли» только у реакций, дат и меток. Аватарки квадратные, чтобы скины не обрезались. ---------- */
+.feed {
+  --r: 12px;
+}
+.feed__logo {
+  border-radius: 6px;
+  padding: 7px 6px;
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+.tgpost__avatar,
+.feed__new img,
+.comment img,
+.tgpost__faces img {
+  border-radius: 4px;
+}
+.tgpost__faces img {
+  margin-left: -4px;
+}
+.feed__tg,
+.feed__filters .chip,
+.feed__guest .btn,
+.editor__bar .btn,
+.moderate .btn,
+.comments .composer .btn,
+.editor__attach,
+.editor__kind {
+  border-radius: 0;
+}
+.chip__count--hot {
+  border-radius: 0;
+}
+.pinbar {
+  border-radius: 10px;
+}
+.pinbar__thumb,
+.editor__tile {
+  border-radius: 4px;
+}
+.dropdown {
+  border-radius: 8px;
+}
+.dropdown button,
+.dropdown a {
+  border-radius: 4px;
+}
+.tgpost__state,
+.moderate,
+.comments {
+  border-radius: 8px;
+}
+.tgpost--ad .mg {
+  border-radius: 8px;
+}
+.tgpost__comments {
+  border-radius: 0 0 8px 8px;
+}
+.comment__bubble {
+  border-radius: 10px 10px 10px 2px;
+}
+.comments .composer textarea,
+.editor__text,
+.moderate textarea,
+.moderate input {
+  border-radius: 0;
+}
+.tgpost__more {
+  border-radius: 6px;
+}
+.lightbox__stage img,
+.lightbox__stage video {
+  border-radius: 0;
+}
+.lightbox__btn,
+.lightbox__nav {
+  border-radius: 0;
+}
