@@ -103,7 +103,7 @@ export function PostEditor({
         maxLength={MAX_POST}
         value={v.body}
         onChange={(e) => setV({ ...v, body: e.target.value })}
-        placeholder={v.kind === 'news' ? 'Что нового на сервере?' : 'Продаёшь, покупаешь, ищешь людей в город? Расскажи подробно'}
+        placeholder={v.kind === 'news' ? 'Что нового на сервере?' : 'Что предлагаешь или ищешь, цена и как с тобой связаться'}
       />
       {total > 0 && (
         <div className="editor__media">

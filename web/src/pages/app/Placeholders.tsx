@@ -18,15 +18,6 @@ export const Bank = () => (
   />
 )
 
-export const Messenger = () => (
-  <ComingSoon
-    icon="chat"
-    title="Мессенджер"
-    description="Переписка с игроками прямо на сайте"
-    features={['Личные сообщения', 'Чаты городов', 'Уведомления']}
-  />
-)
-
 export const Stats = () => (
   <ComingSoon
     icon="chart"

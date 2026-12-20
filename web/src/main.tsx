@@ -6,6 +6,7 @@ import '@fontsource/rubik/500.css'
 import '@fontsource/rubik/700.css'
 import './styles/global.css'
 import './styles/profile.css'
+import './styles/cities.css'
 import App from './App'
 import { applyPrefs } from './lib/profile'
 

@@ -17,13 +17,15 @@ export interface City {
   mayor: string | null
   is_mine: boolean
   residents: number
+  /** ники жителей, мэр первым */
+  people: string[]
 }
 
 const ERRORS: Record<string, string> = {
   'bad city name': 'Название — от 2 до 32 символов.',
   'city pending': 'Твоя заявка на город уже ждёт проверки.',
   'city taken': 'Город с таким названием уже есть.',
-  'bad coords': 'Странные координаты — проверь числа.',
+  'bad coords': 'Укажи координаты X и Z целыми числами — их видно в игре на F3.',
   'no city': 'Такого города нет.',
   mayor: 'Ты мэр этого города — уйти из него нельзя. Попроси администрацию передать город другому игроку.',
   forbidden: 'Нет доступа.',
@@ -36,7 +38,7 @@ const fail = (e: { message: string }) => {
 
 // ---------------- Демо ----------------
 const KEY = 'dw-demo-cities'
-interface DemoCity extends Omit<City, 'mayor' | 'is_mine' | 'residents'> {
+interface DemoCity extends Omit<City, 'mayor' | 'is_mine' | 'residents' | 'people'> {
   mayor_id: string | null
 }
 function readDemo(): DemoCity[] {
@@ -67,10 +69,35 @@ function readDemo(): DemoCity[] {
       created_at: new Date(Date.now() - 12 * 864e5).toISOString(),
       mayor_id: 'steve',
     },
+    {
+      id: 'c-pine',
+      name: 'Сосновка',
+      description: 'Деревянные дома в хвойном лесу, лесопилка и пасека.',
+      status: 'approved',
+      reject_reason: null,
+      x: -1520,
+      z: 930,
+      station: null,
+      created_at: new Date(Date.now() - 6 * 864e5).toISOString(),
+      mayor_id: 'notch_fan',
+    },
+    {
+      id: 'c-port',
+      name: 'Ледяная пристань',
+      description: 'Порт на краю снежного биома. Отсюда уходят лодки на север.',
+      status: 'approved',
+      reject_reason: null,
+      x: 2380,
+      z: -2650,
+      station: null,
+      created_at: new Date(Date.now() - 3 * 864e5).toISOString(),
+      mayor_id: null,
+    },
   ]
   localStorage.setItem(KEY, JSON.stringify(seed))
   demo.updateProfile('mrgr1zzx', { city_id: 'c-spawn' })
   demo.updateProfile('steve', { city_id: 'c-mill' })
+  demo.updateProfile('notch_fan', { city_id: 'c-pine' })
   return seed
 }
 const writeDemo = (x: DemoCity[]) => localStorage.setItem(KEY, JSON.stringify(x))
@@ -85,7 +112,11 @@ export async function listCities(me: Profile | null): Promise<City[]> {
         ...c,
         mayor: c.mayor_id ? (demo.getProfile(c.mayor_id)?.nickname ?? null) : null,
         is_mine: c.mayor_id === me?.id,
-        residents: demo.countCity(c.id),
+        residents: demo.cityPeople(c.id).length,
+        people: demo
+          .cityPeople(c.id)
+          .sort((a, b) => Number(b.id === c.mayor_id) - Number(a.id === c.mayor_id) || a.nickname.localeCompare(b.nickname))
+          .map((p) => p.nickname),
       }))
       .sort((a, b) => Number(a.status === 'approved') - Number(b.status === 'approved') || a.name.localeCompare(b.name))
   }
@@ -94,11 +125,12 @@ export async function listCities(me: Profile | null): Promise<City[]> {
   return (data as City[]) ?? []
 }
 
-export async function registerCity(me: Profile, name: string, description: string, x: number | null, z: number | null) {
+export async function registerCity(me: Profile, name: string, description: string, x: number, z: number) {
   if (!supabase) {
     const all = readDemo()
     const n = name.trim().replace(/\s+/g, ' ')
     if (n.length < 2 || n.length > 32) throw fail({ message: 'bad city name' })
+    if (!Number.isFinite(x) || !Number.isFinite(z)) throw fail({ message: 'bad coords' })
     if (all.some((c) => c.mayor_id === me.id && c.status === 'pending')) throw fail({ message: 'city pending' })
     if (all.some((c) => c.status !== 'rejected' && c.name.toLowerCase() === n.toLowerCase())) throw fail({ message: 'city taken' })
     all.push({

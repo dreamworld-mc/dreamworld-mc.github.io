@@ -13,7 +13,7 @@ const NAV: { to: string; label: string; short: string; icon: IconName; end?: boo
   { to: '/app', label: 'Лента новостей', short: 'Лента', icon: 'news', end: true },
   { to: '/app/nether', label: 'Карта Ада', short: 'Карта', icon: 'flame' },
   { to: '/app/bank', label: 'Банк', short: 'Банк', icon: 'coin' },
-  { to: '/app/messenger', label: 'Мессенджер', short: 'Чаты', icon: 'chat' },
+  { to: '/app/cities', label: 'Города', short: 'Города', icon: 'home' },
   { to: '/app/stats', label: 'Статистика', short: 'Стата', icon: 'chart' },
   { to: '/app/profile', label: 'Профиль', short: 'Профиль', icon: 'user' },
 ]

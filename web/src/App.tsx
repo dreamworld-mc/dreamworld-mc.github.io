@@ -11,7 +11,8 @@ import { Player } from './pages/Player'
 import { Feed } from './pages/app/Feed'
 import { Profile } from './pages/app/Profile'
 import { Admin } from './pages/app/Admin'
-import { Bank, Messenger, NetherMap, Stats } from './pages/app/Placeholders'
+import { Bank, NetherMap, Stats } from './pages/app/Placeholders'
+import { Cities } from './pages/app/Cities'
 
 export default function App() {
   return (
@@ -33,7 +34,7 @@ export default function App() {
             <Route index element={<Feed />} />
             <Route path="nether" element={<NetherMap />} />
             <Route path="bank" element={<Bank />} />
-            <Route path="messenger" element={<Messenger />} />
+            <Route path="cities" element={<Cities />} />
             <Route path="stats" element={<Stats />} />
             <Route path="profile" element={<Profile />} />
             <Route path="admin" element={<Admin />} />

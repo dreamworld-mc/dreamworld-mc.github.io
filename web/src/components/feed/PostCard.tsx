@@ -371,7 +371,7 @@ function Moderate({ post, onDone }: { post: Post; onDone: () => void }) {
       {rejecting && (
         <label className="field">
           <span>Причина отказа — её увидит автор</span>
-          <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Например: укажи цену" autoFocus />
+          <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Что исправить в объявлении — увидит автор" autoFocus />
         </label>
       )}
       {error && <div className="alert alert--error small">{error}</div>}

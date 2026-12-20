@@ -480,7 +480,7 @@ function PlayerRow({ p, self, open, onToggle, reload }: {
                   <div className="confirm confirm--red">
                     <label className="field">
                       <span>Причина — её увидит игрок</span>
-                      <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Например: гриф чужой постройки" />
+                      <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Причина блокировки — увидит игрок" />
                     </label>
                     <div className="form__row">
                       <button className="btn btn--danger btn--small" disabled={busy} onClick={() => run(() => banPlayer(p.id, reason))}>

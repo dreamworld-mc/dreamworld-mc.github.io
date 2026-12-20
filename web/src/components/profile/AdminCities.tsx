@@ -128,7 +128,7 @@ function CityCard({ c, reload }: { c: City; reload: () => Promise<void> }) {
             </div>
             <label className="field">
               <span>Станция на карте Незера</span>
-              <input value={station} onChange={(e) => setStation(e.target.value)} maxLength={40} placeholder="появится вместе с картой" />
+              <input value={station} onChange={(e) => setStation(e.target.value)} maxLength={40} placeholder="Название станции на карте Незера" />
             </label>
             <div className="pf-actions">
               <button

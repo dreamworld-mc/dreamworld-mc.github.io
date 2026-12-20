@@ -57,9 +57,9 @@ function seed(): DemoDb {
   })
   return {
     profiles: [
-      p(OWNER_NICK, 'admin', 'approved', 30),
-      p('Steve', 'moderator', 'approved', 20),
-      p('Notch_Fan', 'player', 'approved', 12),
+      { ...p(OWNER_NICK, 'admin', 'approved', 30), city_id: 'c-spawn' },
+      { ...p('Steve', 'moderator', 'approved', 20), city_id: 'c-mill' },
+      { ...p('Notch_Fan', 'player', 'approved', 12), city_id: 'c-pine' },
       { ...p('Griefer228', 'player', 'banned', 9), ban_reason: 'Гриф чужого дома на спавне' },
       p('Alex_Builder', 'player', 'pending', 1),
       p('KotNaKryshe', 'player', 'pending', 0),
@@ -149,8 +149,8 @@ export const demo = {
     db.profiles = db.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p))
     writeDb(db)
   },
-  countCity(cityId: string) {
-    return readDb().profiles.filter((p) => p.city_id === cityId && p.status === 'approved').length
+  cityPeople(cityId: string) {
+    return readDb().profiles.filter((p) => p.city_id === cityId && p.status === 'approved')
   },
   reset() {
     localStorage.removeItem(DB_KEY)

@@ -42,7 +42,7 @@ npm run dev
 
 1. Зарегистрируйся на [supabase.com](https://supabase.com) и создай проект (бесплатный тариф).
 2. Открой **SQL Editor → New query**. По очереди выполни (**Run**) файлы
-   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql`, `0007_replies.sql`, `0008_tg_sync.sql`, `0009_live_comments.sql` и `0010_profiles.sql`.
+   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql`, `0007_replies.sql`, `0008_tg_sync.sql`, `0009_live_comments.sql`, `0010_profiles.sql` и `0011_cities_tab.sql`.
    Новые файлы в этой папке выполняй так же, по порядку.
 3. **Authentication → Sign In / Providers → Email**: выключи **Confirm email** и сохрани.
    Вход идёт по нику, поэтому подтверждать почту не нужно.
@@ -114,5 +114,6 @@ npm run dev
   - путешествия, в метрах: `walk_m`, `sprint_m`, `swim_m`, `elytra_m`, `boat_m`, `ride_m`, `minecart_m`, `jumps`;
   - жизнь: `fish_caught`, `animals_bred`, `villager_trades`, `times_slept`, `food_eaten`;
   - любимое: `top_mob`, `top_block` (id вида `minecraft:zombie`), `updated_at`.
-- Города: игрок подаёт заявку в настройках профиля. Администрация одобряет её в админ-панели (вкладка «Города»), и автор становится мэром. Остальные игроки могут поселиться в городе. Поле `cities.station` — для будущей карты Незера.
+- Города — отдельная вкладка `/app/cities` с картой мира (вместо мессенджера). Игрок отмечает город на карте или вписывает координаты (они обязательны) и подаёт заявку. Администрация одобряет заявку в админ-панели (вкладка «Города»), и автор становится мэром. Остальные игроки могут поселиться в городе. Поле `cities.station` — для будущей карты Незера.
 - Кто что видит, решает сам игрок. Это хранится в `profile_private.privacy` (`all` / `players` / `nobody`), а читается через RPC `player_profile`.
+- Обложки профиля: готовые лежат в `web/public/covers` (`preset:<id>`). Свои игрок загружает сам: картинка до 5 МБ, GIF до 8 МБ, MP4/WebM до 12 МБ. Цвет профиля — из палитры или свой `#rrggbb`.

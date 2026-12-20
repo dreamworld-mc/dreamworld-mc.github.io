@@ -2,9 +2,10 @@ import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../Icon'
 import { StatsView } from './StatsView'
+import { Cover } from './Cover'
 import { formatDate } from '../../lib/format'
 import { isVideoUrl } from '../../lib/api'
-import { BADGES, accentColor, coverStyle, setBadges, type PublicProfile } from '../../lib/profile'
+import { BADGES, accentColor, setBadges, type PublicProfile } from '../../lib/profile'
 import type { Profile } from '../../lib/types'
 
 const SkinViewer = lazy(() => import('./SkinViewer'))
@@ -35,7 +36,6 @@ interface Props {
 }
 
 export function PlayerCard({ p, me, preview, onChanged }: Props) {
-  const cover = coverStyle(p.cover)
   const staff = me?.role === 'admin' || me?.role === 'moderator'
   const links = p.links ?? {}
   const hasLinks = Object.values(links).some(Boolean)
@@ -43,7 +43,7 @@ export function PlayerCard({ p, me, preview, onChanged }: Props) {
 
   return (
     <article className={`pcard${preview ? ' pcard--preview' : ''}`} style={style}>
-      <div className={cover.className} style={cover.style} />
+      <Cover cover={p.cover} />
       <div className="pcard__body">
         <div className="pcard__skin">
           <Suspense fallback={<div className="skin3d skin3d--loading" />}>
@@ -59,10 +59,14 @@ export function PlayerCard({ p, me, preview, onChanged }: Props) {
           <div className="pcard__tags">
             <span className={`tag ${ROLE[p.role].cls}`}>{ROLE[p.role].label}</span>
             {p.city && (
-              <span className="tag tag--outline" title={p.city.is_mayor ? 'Мэр города' : 'Житель города'}>
+              <Link
+                className="tag tag--outline pcard__city"
+                to={`/app/cities?city=${p.city.id}`}
+                title={p.city.is_mayor ? 'Мэр города' : 'Житель города'}
+              >
                 <Icon name="home" size={12} /> {p.city.name}
                 {p.city.is_mayor && ' · мэр'}
-              </span>
+              </Link>
             )}
             {p.status === 'banned' && <span className="tag tag--red">Заблокирован</span>}
             {p.status === 'pending' && <span className="tag tag--gold">Заявка на рассмотрении</span>}

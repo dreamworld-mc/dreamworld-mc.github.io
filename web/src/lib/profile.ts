@@ -3,7 +3,6 @@
 import { supabase } from './supabase'
 import { demo, uploadAttachments } from './api'
 import { listCities } from './cities'
-import type { CSSProperties } from 'react'
 import type { Profile, Role, PlayerStatus } from './types'
 
 export type Visibility = 'all' | 'players' | 'nobody'
@@ -111,29 +110,71 @@ export interface CardInput {
 export const DEFAULT_PRIVACY: Privacy = { links: 'all', stats: 'all', balance: 'players', dm: 'players' }
 export const DEFAULT_NOTIFY: Notify = { ads: true, comments: true }
 
-/** Цвет профиля: рамки, ник, акценты на странице игрока */
+/** Цвет профиля: рамки, ник, акценты на странице игрока. Можно выбрать из палитры или свой (#rrggbb). */
 export const ACCENTS: { id: string; label: string; color: string }[] = [
   { id: 'yellow', label: 'Жёлтый', color: '#ffd23f' },
-  { id: 'orange', label: 'Оранжевый', color: '#ff9f43' },
+  { id: 'amber', label: 'Янтарный', color: '#ffb02e' },
+  { id: 'orange', label: 'Оранжевый', color: '#ff8a3d' },
   { id: 'red', label: 'Красный', color: '#ff5a4f' },
-  { id: 'pink', label: 'Розовый', color: '#ff7fb0' },
-  { id: 'violet', label: 'Фиолетовый', color: '#b58cff' },
-  { id: 'blue', label: 'Синий', color: '#5ca8ff' },
-  { id: 'cyan', label: 'Бирюзовый', color: '#3fe0d0' },
-  { id: 'green', label: 'Зелёный', color: '#6fdc6f' },
+  { id: 'crimson', label: 'Малиновый', color: '#ff3d77' },
+  { id: 'pink', label: 'Розовый', color: '#ff86c8' },
+  { id: 'magenta', label: 'Пурпурный', color: '#e45cff' },
+  { id: 'violet', label: 'Фиолетовый', color: '#a98bff' },
+  { id: 'indigo', label: 'Индиго', color: '#7a8cff' },
+  { id: 'blue', label: 'Синий', color: '#4fa3ff' },
+  { id: 'sky', label: 'Небесный', color: '#5fd0ff' },
+  { id: 'cyan', label: 'Бирюзовый', color: '#2fe0d0' },
+  { id: 'teal', label: 'Морской', color: '#2fc49a' },
+  { id: 'green', label: 'Зелёный', color: '#5fd35f' },
+  { id: 'lime', label: 'Лаймовый', color: '#b6ef4a' },
+  { id: 'gold', label: 'Золотой', color: '#e6c36a' },
+  { id: 'brown', label: 'Медный', color: '#d08a5a' },
   { id: 'white', label: 'Белый', color: '#f2f2f2' },
 ]
-export const accentColor = (id?: string | null) => ACCENTS.find((a) => a.id === id)?.color ?? ACCENTS[0].color
+export const isHexColor = (v?: string | null) => Boolean(v && /^#[0-9a-f]{6}$/i.test(v))
 
-/** Готовые обложки — по мотивам миров Minecraft */
-export const COVERS: { id: string; label: string }[] = [
-  { id: 'overworld', label: 'Верхний мир' },
-  { id: 'nether', label: 'Незер' },
-  { id: 'end', label: 'Энд' },
-  { id: 'ocean', label: 'Океан' },
-  { id: 'night', label: 'Ночь' },
-  { id: 'gold', label: 'Золото' },
+/** Слишком тёмный цвет на тёмном фоне не читается — подмешиваем белый */
+function readable(hex: string) {
+  const n = parseInt(hex.slice(1), 16)
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+  if (lum >= 0.42) return hex
+  const k = Math.min(0.7, (0.42 - lum) * 1.6)
+  r = Math.round(r + (255 - r) * k)
+  g = Math.round(g + (255 - g) * k)
+  b = Math.round(b + (255 - b) * k)
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)
+}
+export const accentColor = (id?: string | null) =>
+  isHexColor(id) ? readable(id!.toLowerCase()) : (ACCENTS.find((a) => a.id === id)?.color ?? ACCENTS[0].color)
+
+const asset = (path: string) => `${import.meta.env.BASE_URL}covers/${path}`
+/** Готовые обложки. video — живая обложка, image — её первый кадр. */
+export const COVERS: { id: string; label: string; image: string; video?: string }[] = [
+  { id: 'default', label: 'Ночной DreamWorld', image: asset('default.svg') },
+  { id: 'sunset', label: 'Закат', image: asset('sunset.webp') },
+  { id: 'lake', label: 'Лесное озеро', image: asset('lake.webp') },
+  { id: 'rails', label: 'Зимняя дорога', image: asset('rails.webp') },
+  { id: 'snow', label: 'Метель', image: asset('snow.webp'), video: asset('snow.mp4') },
 ]
+export const isVideoCover = (url: string) => /\.(mp4|webm)(\?|#|$)/i.test(url)
+
+/** Во что превращается значение cover: готовая обложка или загруженный файл */
+export function resolveCover(cover: string | null): { image: string; video?: string } {
+  if (cover && !cover.startsWith('preset:')) return isVideoCover(cover) ? { image: '', video: cover } : { image: cover }
+  const id = cover?.slice(7)
+  return COVERS.find((c) => c.id === id) ?? COVERS[0]
+}
+
+/** Лимиты на свою обложку */
+export const COVER_LIMITS = { image: 5, gif: 8, video: 12 } as const
+export function checkCoverFile(f: File): string | null {
+  const mb = f.size / 1024 / 1024
+  if (['video/mp4', 'video/webm'].includes(f.type)) return mb > COVER_LIMITS.video ? `Видео больше ${COVER_LIMITS.video} МБ` : null
+  if (f.type === 'image/gif') return mb > COVER_LIMITS.gif ? `GIF больше ${COVER_LIMITS.gif} МБ` : null
+  if (['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) return mb > COVER_LIMITS.image ? `Картинка больше ${COVER_LIMITS.image} МБ` : null
+  return 'Подходят JPG, PNG, WebP, GIF, MP4 и WebM'
+}
 
 /** Значки — выдаёт администрация */
 export const BADGES: { id: string; label: string; icon: string }[] = [
@@ -150,6 +191,7 @@ export const BADGES: { id: string; label: string; icon: string }[] = [
 
 const ERRORS: Record<string, string> = {
   'bad cover': 'Эту обложку нельзя поставить.',
+  'bad accent': 'Такой цвет не подходит.',
   'bad telegram': 'Telegram: ник из латиницы, цифр и _ (от 4 символов), например @dreamworld',
   'bad twitch': 'Twitch: только ник канала, например dreamworld',
   'bad youtube': 'YouTube: ссылка на канал или @ник',
@@ -293,6 +335,11 @@ export async function saveSettings(me: Profile, privacy: Partial<Privacy>, notif
 
 /** Своя обложка: загружаем картинку в хранилище и возвращаем ссылку */
 export async function uploadCover(me: Profile, file: File) {
+  const bad = checkCoverFile(file)
+  if (bad) throw new Error(bad)
+  // демо: GIF и видео живут до перезагрузки страницы
+  if (!supabase && (file.type === 'image/gif' || file.type.startsWith('video/')))
+    return URL.createObjectURL(file) + (file.type.startsWith('video/') ? '#.mp4' : '')
   const [url] = await uploadAttachments(me.id, [file])
   if (!url) throw new Error('Не удалось загрузить картинку')
   return url.replace(/#.*$/, '')
@@ -346,11 +393,3 @@ export const playtime = (min: number) => {
   const h = Math.floor(min / 60)
   return h >= 1 ? `${h.toLocaleString('ru-RU')} ч` : `${min} мин`
 }
-
-/** Обложка: готовая (preset:…) или своя картинка */
-export function coverStyle(cover: string | null): { className: string; style?: CSSProperties } {
-  if (!cover) return { className: 'pcover pcover--overworld' }
-  if (cover.startsWith('preset:')) return { className: `pcover pcover--${cover.slice(7)}` }
-  return { className: 'pcover pcover--image', style: { backgroundImage: `url("${cover.replace(/"/g, '')}")` } }
-}
-
