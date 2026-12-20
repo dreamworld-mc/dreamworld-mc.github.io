@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import {
   REACTIONS,
@@ -198,9 +199,13 @@ export function PostCard({
         </div>
       ) : (
         <header className="tgpost__head">
-          <img className="tgpost__avatar" src={headUrl(name, 64)} alt="" width={40} height={40} />
+          <Link to={`/u/${encodeURIComponent(name)}`} className="tgpost__avatar-link" aria-label={`Профиль ${name}`}>
+            <img className="tgpost__avatar" src={headUrl(name, 64)} alt="" width={40} height={40} />
+          </Link>
           <div className="tgpost__who">
-            <b>{name}</b>
+            <Link to={`/u/${encodeURIComponent(name)}`} className="tgpost__name">
+              <b>{name}</b>
+            </Link>
             <span className="tgpost__badge">Объявление</span>
           </div>
           {post.pinned && (

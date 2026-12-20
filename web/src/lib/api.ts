@@ -144,6 +144,11 @@ export const demo = {
     writeDb(db)
     return profile
   },
+  updateProfile(id: string, patch: Partial<Profile>) {
+    const db = readDb()
+    db.profiles = db.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p))
+    writeDb(db)
+  },
   reset() {
     localStorage.removeItem(DB_KEY)
   },

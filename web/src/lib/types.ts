@@ -14,6 +14,13 @@ export interface Profile {
   minecraft_uuid: string | null
   linked_at: string | null
   created_at: string
+  // оформление профиля
+  cover?: string | null
+  accent?: string | null
+  status_text?: string | null
+  city?: string | null
+  clan?: string | null
+  badges?: string[]
 }
 
 export type ApplicationStatus = 'pending' | 'question' | 'approved' | 'rejected'

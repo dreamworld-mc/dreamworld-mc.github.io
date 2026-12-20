@@ -57,9 +57,15 @@ export function Comments({ postId, me, onCount }: { postId: string; me: Profile 
               />
               <div className="comment__bubble">
                 <div className="comment__head">
-                  <b className={c.tg ? `comment__tgname face-text--c${(c.tg.color ?? 0) % 8}` : ''}>
-                    {c.tg?.name ?? c.author?.nickname ?? 'Удалённый игрок'}
-                  </b>
+                  {!c.tg && c.author ? (
+                    <Link className="comment__name" to={`/u/${encodeURIComponent(c.author.nickname)}`}>
+                      <b>{c.author.nickname}</b>
+                    </Link>
+                  ) : (
+                    <b className={c.tg ? `comment__tgname face-text--c${(c.tg.color ?? 0) % 8}` : ''}>
+                      {c.tg?.name ?? c.author?.nickname ?? 'Удалённый игрок'}
+                    </b>
+                  )}
                   {c.author && ROLE[c.author.role] && <span className="comment__role">{ROLE[c.author.role]}</span>}
                   {c.tg && (
                     <span className="comment__src" title="Комментарий из Telegram">

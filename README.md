@@ -42,7 +42,7 @@ npm run dev
 
 1. Зарегистрируйся на [supabase.com](https://supabase.com) и создай проект (бесплатный тариф).
 2. Открой **SQL Editor → New query**. По очереди выполни (**Run**) файлы
-   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql`, `0007_replies.sql`, `0008_tg_sync.sql` и `0009_live_comments.sql`.
+   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql`, `0007_replies.sql`, `0008_tg_sync.sql`, `0009_live_comments.sql` и `0010_profiles.sql`.
    Новые файлы в этой папке выполняй так же, по порядку.
 3. **Authentication → Sign In / Providers → Email**: выключи **Confirm email** и сохрани.
    Вход идёт по нику, поэтому подтверждать почту не нужно.
@@ -102,3 +102,11 @@ npm run dev
 Также его можно разместить на Vercel или Netlify:
 укажи папку `web`, команду сборки `npm run build`, папку результата `dist`
 и добавь переменные `VITE_SUPABASE_URL` и `VITE_SUPABASE_ANON_KEY`.
+
+## Профили игроков
+
+- Публичная страница `/u/<ник>` открывается всем, даже гостям. На ней: 3D-скин, обложка, цвет, статус, город, клан, значки, ссылки, статистика с сервера и последние объявления.
+- Настройки в кабинете (`/app/profile`) разбиты на вкладки: Профиль, Приватность, Уведомления, Аккаунт и Вид.
+- Статистику пишет плагин сервера в таблицу `public.player_stats` с ключом service_role (только на сервере):
+  `profile_id`, `online`, `last_seen`, `playtime_minutes`, `balance` (АР), `deaths`, `mob_kills`, `blocks_placed`, `blocks_mined`, `updated_at`.
+- Кто что видит, решает сам игрок. Это хранится в `profile_private.privacy` (`all` / `players` / `nobody`), а читается через RPC `player_profile`.

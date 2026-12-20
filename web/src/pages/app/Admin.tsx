@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { SITE } from '../../config'
 import { useAuth } from '../../lib/auth'
 import { isDemo } from '../../lib/supabase'
@@ -418,6 +418,9 @@ function PlayerRow({ p, self, open, onToggle, reload }: {
               <dd>{p.linked_at ? formatDate(p.linked_at) : 'нет'}</dd>
             </div>
           </dl>
+          <Link className="btn btn--small player__open" to={`/u/${encodeURIComponent(p.nickname)}`}>
+            Открыть профиль
+          </Link>
 
           {self ? (
             <p className="muted small">Свою роль и статус изменить нельзя — чтобы случайно не потерять доступ.</p>

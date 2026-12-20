@@ -7,6 +7,7 @@ import { Rules } from './pages/Rules'
 import { News } from './pages/News'
 import { Login, Register } from './pages/Auth'
 import { NotFound } from './pages/NotFound'
+import { Player } from './pages/Player'
 import { Feed } from './pages/app/Feed'
 import { Profile } from './pages/app/Profile'
 import { Admin } from './pages/app/Admin'
@@ -24,6 +25,7 @@ export default function App() {
             <Route path="rules" element={<Rules />} />
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
+            <Route path="u/:nick" element={<Player />} />
             <Route path="*" element={<NotFound />} />
           </Route>
           {/* Кабинет игрока — только после входа */}
