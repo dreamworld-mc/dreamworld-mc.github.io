@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isVideoUrl } from '../../lib/api'
 import { Icon } from '../Icon'
+import { VideoPlayer, fmtTime } from './VideoPlayer'
 
 /** Альбом как в Telegram: одна картинка — во всю ширину, несколько — плиткой */
 export function MediaGrid({ urls }: { urls: string[] }) {
@@ -13,10 +14,7 @@ export function MediaGrid({ urls }: { urls: string[] }) {
         {urls.map((u, i) => (
           <button key={u + i} className="mg__item" onClick={() => setOpen(i)} aria-label="Открыть">
             {isVideoUrl(u) ? (
-              <>
-                <video src={u} preload="metadata" muted playsInline />
-                <span className="mg__play">▶</span>
-              </>
+              <VideoThumb src={u} />
             ) : (
               <img src={u} alt="" loading="lazy" />
             )}
@@ -24,6 +22,27 @@ export function MediaGrid({ urls }: { urls: string[] }) {
         ))}
       </div>
       {open !== null && <Lightbox urls={urls} start={open} onClose={() => setOpen(null)} />}
+    </>
+  )
+}
+
+/** Превью видео в ленте: первый кадр, кнопка и длительность в углу */
+function VideoThumb({ src }: { src: string }) {
+  const [dur, setDur] = useState<number | null>(null)
+  return (
+    <>
+      {/* #t=0.1 — чтобы телефон показал первый кадр, а не чёрный экран */}
+      <video
+        src={src.includes('#') ? src.replace(/#.*$/, '#t=0.1') : `${src}#t=0.1`}
+        preload="metadata"
+        muted
+        playsInline
+        onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
+      />
+      <span className="mg__play">
+        <Icon name="play" size={22} />
+      </span>
+      {dur !== null && Number.isFinite(dur) && <span className="mg__dur">{fmtTime(dur)}</span>}
     </>
   )
 }
@@ -67,7 +86,7 @@ function Lightbox({ urls, start, onClose }: { urls: string[]; start: number; onC
         </button>
       </div>
       <div className="lightbox__stage" onClick={(e) => e.stopPropagation()}>
-        {isVideoUrl(u) ? <video key={u} src={u} controls autoPlay playsInline /> : <img key={u} src={u} alt="" />}
+        {isVideoUrl(u) ? <VideoPlayer key={u} src={u} autoPlay /> : <img key={u} src={u} alt="" />}
       </div>
       {urls.length > 1 && (
         <>

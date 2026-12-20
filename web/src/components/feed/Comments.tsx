@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { addComment, deleteComment, listComments, type PostComment } from '../../lib/feed'
 import { headUrl } from '../../lib/format'
+import { confirmDialog } from '../Confirm'
 import type { Profile } from '../../lib/types'
 import { Composer } from '../Thread'
 import { timeAgo } from './time'
@@ -28,7 +29,7 @@ export function Comments({ postId, me, onCount }: { postId: string; me: Profile 
     await load()
   }
   const remove = async (id: string) => {
-    if (!confirm('Удалить комментарий?')) return
+    if (!(await confirmDialog({ title: 'Удалить комментарий?', ok: 'Удалить', danger: true }))) return
     await deleteComment(id)
     await load()
   }

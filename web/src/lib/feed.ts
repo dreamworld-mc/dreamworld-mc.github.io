@@ -43,6 +43,16 @@ export interface Post {
   comments: number
   /** до трёх последних комментаторов — для аватарок */
   commenters?: string[]
+  /** пост — ответ на другой пост канала (цитата сверху, как в Telegram) */
+  reply?: PostReply | null
+}
+
+export interface PostReply {
+  /** null — исходный пост удалён или не перенесён на сайт */
+  id: string | null
+  body: string | null
+  media: string | null
+  url?: string | null
 }
 
 export interface PostComment {
@@ -73,11 +83,14 @@ const staff = (me: Profile | null) => me?.role === 'admin' || me?.role === 'mode
 // ---------------- Демо ----------------
 
 interface DemoFeed {
-  posts: (Omit<Post, 'reactions' | 'my_reaction' | 'comments' | 'author'> & { author_id: string | null })[]
+  posts: (Omit<Post, 'reactions' | 'my_reaction' | 'comments' | 'author' | 'reply'> & {
+    author_id: string | null
+    reply_id?: string
+  })[]
   reactions: { post_id: string; profile_id: string; emoji: string }[]
   comments: { id: string; post_id: string; author_id: string; body: string; created_at: string }[]
 }
-const FEED_KEY = 'dw-demo-feed-v1'
+const FEED_KEY = 'dw-demo-feed-v2'
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
 const AUTHORS: Record<string, PostAuthor> = {
   mrgr1zzx: { id: 'mrgr1zzx', nickname: 'mrgr1zzx', role: 'admin' },
@@ -111,6 +124,19 @@ function demoSeed(): DemoFeed {
       created_at: ago(30),
       published_at: ago(30),
       author_id: null,
+    },
+    {
+      ...base,
+      id: 'p5',
+      kind: 'news',
+      source: 'telegram',
+      body: '🛠 Сервер успешно обновлён!\n\nВсё готово, заходите. Не забудьте скачать новую сборку — со старой не пустит.',
+      tg_url: 'https://t.me/DreamWorldNews/121',
+      views: 188,
+      created_at: ago(28),
+      published_at: ago(28),
+      author_id: null,
+      reply_id: 'p1',
     },
     {
       ...base,
@@ -187,9 +213,15 @@ function demoPost(db: DemoFeed, p: DemoFeed['posts'][number], me: Profile | null
   const rs = db.reactions.filter((r) => r.post_id === p.id)
   const counts = new Map<string, number>()
   rs.forEach((r) => counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1))
-  const { author_id, ...rest } = p
+  const { author_id, reply_id, ...rest } = p
+  const replied = reply_id ? db.posts.find((x) => x.id === reply_id) : undefined
   return {
     ...rest,
+    reply: reply_id
+      ? replied
+        ? { id: replied.id, body: replied.body.slice(0, 300), media: replied.media[0] ?? null }
+        : { id: null, body: null, media: null }
+      : null,
     author: demoAuthor(author_id, me),
     reactions: [...counts].map(([emoji, count]) => ({ emoji, count })).sort((a, b) => b.count - a.count),
     my_reaction: rs.find((r) => r.profile_id === me?.id)?.emoji ?? null,

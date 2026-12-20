@@ -116,6 +116,7 @@ interface WebPost {
   photos: string[]
   videos: string[]
   tooBig: boolean
+  replyTo: number | null
 }
 
 function parsePage(html: string, channel: string): WebPost[] {
@@ -135,6 +136,10 @@ function parsePage(html: string, channel: string): WebPost[] {
       : /M/i.test(viewsRaw)
         ? Math.round(parseFloat(viewsRaw.replace(',', '.')) * 1_000_000)
         : parseInt(viewsRaw) || 0
+    // ответ на другой пост канала: ссылка на него в цитате над текстом
+    const replyTag = block.match(/<a[^>]*tgme_widget_message_reply[^>]*>/)?.[0]
+    const replyM = replyTag?.match(/href="[^"]*\/(\d+)(?:\?[^"]*)?"/)
+    const replyTo = replyM ? Number(replyM[1]) : null
     // текст самого поста (а не цитата сообщения, на которое он отвечает)
     const textAt = block.search(/<div class="tgme_widget_message_text js-message_text[" ]/)
     const { text, entities } = textAt >= 0 ? htmlToText(innerDiv(block, textAt)) : { text: '', entities: [] }
@@ -144,7 +149,7 @@ function parsePage(html: string, channel: string): WebPost[] {
     const videos = [...block.matchAll(/<video[^>]+src="([^"]+)"/g)].map((x) => decode(x[1]))
     const tooBig = /message_media_not_supported|tgme_widget_message_video_player[^"]*not_supported/.test(block) && !videos.length
     if (!text && !photos.length && !videos.length && !tooBig) continue
-    posts.push({ id: starts[i].id, date, views, text, entities, photos, videos, tooBig })
+    posts.push({ id: starts[i].id, date, views, text, entities, photos, videos, tooBig, replyTo })
   }
   return posts
 }
@@ -180,10 +185,19 @@ Deno.serve(async (req) => {
   let imported = 0
   for (const p of posts) {
     const key = `web:${p.id}`
-    const { data: exists } = await db.from('posts').select('id').eq('tg_key', key).maybeSingle()
-    // уже перенесён — только обновим просмотры
+    // пост уже есть (перенесён раньше или пришёл через бота) — обновим просмотры и ответ
+    const { data: exists } = await db
+      .from('posts')
+      .select('id, views')
+      .eq('source', 'telegram')
+      .contains('tg_ids', [p.id])
+      .limit(1)
+      .maybeSingle()
     if (exists) {
-      await db.from('posts').update({ views: p.views }).eq('id', exists.id).lt('views', p.views)
+      await db
+        .from('posts')
+        .update({ views: Math.max(exists.views ?? 0, p.views), reply_tg: p.replyTo })
+        .eq('id', exists.id)
       continue
     }
     const media: string[] = []
@@ -209,6 +223,7 @@ Deno.serve(async (req) => {
       tg_key: key,
       tg_ids: [p.id],
       tg_url: link,
+      reply_tg: p.replyTo,
       views: p.views,
       created_at: p.date,
       published_at: p.date,

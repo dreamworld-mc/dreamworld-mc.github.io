@@ -8,7 +8,10 @@ import {
   pinPost,
   reactPost,
   type Post,
+  type PostReply,
 } from '../../lib/feed'
+import { isVideoUrl } from '../../lib/api'
+import { confirmDialog } from '../Confirm'
 import { headUrl } from '../../lib/format'
 import type { Profile } from '../../lib/types'
 import { Icon } from '../Icon'
@@ -26,6 +29,7 @@ export function PostCard({
   highlight,
   onChange,
   onReload,
+  onOpenPost,
 }: {
   post: Post
   me: Profile | null
@@ -34,6 +38,8 @@ export function PostCard({
   onChange: (p: Post | null) => void
   /** изменилось что-то в ленте целиком (закреп, публикация) */
   onReload: () => void
+  /** перейти к другому посту ленты (по цитате ответа) */
+  onOpenPost?: (id: string) => void
 }) {
   const ref = useRef<HTMLElement>(null)
   const staff = me?.role === 'admin' || me?.role === 'moderator'
@@ -152,7 +158,16 @@ export function PostCard({
           {(staff || mine) && (
             <button
               className="is-danger"
-              onClick={() => confirm('Удалить пост? Вернуть его не получится.') && run(() => deletePost(post.id))}
+              onClick={async () => {
+                setMenu(false)
+                const ok = await confirmDialog({
+                  title: 'Удалить пост?',
+                  text: post.source === 'telegram' ? 'Пост пропадёт только с сайта, в Telegram-канале он останется.' : 'Вернуть его не получится.',
+                  ok: 'Удалить',
+                  danger: true,
+                })
+                if (ok) run(() => deletePost(post.id))
+              }}
             >
               Удалить
             </button>
@@ -206,6 +221,8 @@ export function PostCard({
           Не прошло проверку{post.reject_reason ? `: ${post.reject_reason}` : '.'} Можно исправить и отправить снова.
         </div>
       )}
+
+      {post.reply && <ReplyQuote reply={post.reply} onOpen={onOpenPost} />}
 
       {post.media.length > 0 && <MediaGrid urls={post.media} />}
 
@@ -298,6 +315,26 @@ export function PostCard({
         </>
       )}
     </article>
+  )
+}
+
+/** Цитата поста, на который отвечает этот, — как в Telegram */
+function ReplyQuote({ reply, onOpen }: { reply: PostReply; onOpen?: (id: string) => void }) {
+  const text = reply.body?.replace(/\s+/g, ' ').trim()
+  const thumb = reply.media && !isVideoUrl(reply.media) ? reply.media : null
+  const label = text || (reply.media ? (isVideoUrl(reply.media) ? 'Видео' : 'Фото') : 'Сообщение недоступно')
+  const open = () => {
+    if (reply.id) onOpen?.(reply.id)
+    else if (reply.url) window.open(reply.url, '_blank', 'noopener')
+  }
+  return (
+    <button className={`tgreply ${reply.id ? '' : 'is-gone'}`} onClick={open} disabled={!reply.id && !reply.url}>
+      {thumb && <img className="tgreply__thumb" src={thumb} alt="" loading="lazy" />}
+      <span className="tgreply__text">
+        <b>DreamWorld · Новости</b>
+        <span>{label}</span>
+      </span>
+    </button>
   )
 }
 

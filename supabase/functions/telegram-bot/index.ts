@@ -73,6 +73,7 @@ type ChannelPost = {
   photo?: FileRef[]
   video?: FileRef
   animation?: FileRef
+  reply_to_message?: { message_id: number; chat?: { id: number } }
 }
 // Бот может скачать из Telegram файл не больше 20 МБ
 const MAX_TG_FILE = 20 * 1024 * 1024
@@ -200,8 +201,9 @@ Deno.serve(async (req) => {
     }
     // посты без текста и без медиа (опросы, файлы, стикеры) не переносим
     if (!text && !media.length && !post.media_group_id) return
+    const key = post.media_group_id ? `g${post.chat.id}:${post.media_group_id}` : `m${post.chat.id}:${post.message_id}`
     await db.rpc('bot_channel_post', {
-      p_key: post.media_group_id ? `g${post.chat.id}:${post.media_group_id}` : `m${post.chat.id}:${post.message_id}`,
+      p_key: key,
       p_msg_id: post.message_id,
       p_body: text,
       p_entities: entities,
@@ -209,6 +211,11 @@ Deno.serve(async (req) => {
       p_url: link,
       p_date: new Date(post.date * 1000).toISOString(),
     })
+    // пост — ответ на другой пост канала: на сайте над ним будет цитата
+    const reply = post.reply_to_message
+    if (reply && (!reply.chat || reply.chat.id === post.chat.id)) {
+      await db.from('posts').update({ reply_tg: reply.message_id }).eq('tg_key', key)
+    }
   }
 
   try {
