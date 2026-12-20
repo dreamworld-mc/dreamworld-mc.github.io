@@ -16,6 +16,7 @@ import { headUrl } from '../../lib/format'
 import type { Profile } from '../../lib/types'
 import { Icon } from '../Icon'
 import { RichText } from './RichText'
+import { Face } from './Face'
 import { MediaGrid } from './MediaGrid'
 import { Comments } from './Comments'
 import { PostEditor } from './PostEditor'
@@ -176,7 +177,7 @@ export function PostCard({
       )}
     </div>
   )
-  const signature = isNews && post.author && post.source === 'site' ? post.author.nickname : null
+  const signature = isNews ? (post.source === 'telegram' ? (post.signature ?? null) : (post.author?.nickname ?? null)) : null
 
   return (
     <article
@@ -228,7 +229,7 @@ export function PostCard({
 
       {post.body && (
         <div className={`tgpost__text ${expanded ? '' : 'is-clamped'}`}>
-          <RichText text={post.body} entities={post.entities} />
+          <RichText text={post.body} entities={post.entities} rich />
         </div>
       )}
       {!expanded && (
@@ -293,8 +294,8 @@ export function PostCard({
           <button className={`tgpost__comments ${showComments ? 'is-open' : ''}`} onClick={() => setShowComments(!showComments)}>
             {post.commenters?.length ? (
               <span className="tgpost__faces">
-                {post.commenters.map((n) => (
-                  <img key={n} src={headUrl(n, 32)} alt="" width={24} height={24} />
+                {post.commenters.map((c, i) => (
+                  <Face key={i} name={c.name} avatar={c.avatar} tg={c.tg} size={24} />
                 ))}
               </span>
             ) : (

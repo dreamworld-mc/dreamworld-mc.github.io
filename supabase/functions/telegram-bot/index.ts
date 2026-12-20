@@ -60,7 +60,7 @@ interface Config {
 }
 
 type Button = { text: string; url?: string }
-type FileRef = { file_id: string; file_size?: number; mime_type?: string }
+type FileRef = { file_id: string; file_size?: number; mime_type?: string; width?: number; height?: number }
 type ChannelPost = {
   message_id: number
   date: number
@@ -68,8 +68,9 @@ type ChannelPost = {
   media_group_id?: string
   text?: string
   caption?: string
-  entities?: unknown[]
-  caption_entities?: unknown[]
+  entities?: Entity[]
+  caption_entities?: Entity[]
+  author_signature?: string
   photo?: FileRef[]
   video?: FileRef
   animation?: FileRef
@@ -87,6 +88,22 @@ type Msg = {
   new_chat_members?: { id: number }[]
   migrate_to_chat_id?: number
 }
+
+type Entity = { type: string; offset: number; length: number; url?: string }
+
+/** Подпись канала в конце поста («DreamWorld | Новости Сервера 📌») на сайте не нужна */
+const SIGNATURE = /\s*DreamWorld\s*\|\s*Новости Сервера\s*(?:📌\s*)?$/u
+function stripSignature(text: string, entities: Entity[] | null) {
+  const cut = text.replace(SIGNATURE, '').trimEnd()
+  if (cut.length === text.length) return { text, entities }
+  const kept = (entities ?? [])
+    .filter((e) => e.offset < cut.length)
+    .map((e) => ({ ...e, length: Math.min(e.length, cut.length - e.offset) }))
+    .filter((e) => e.length > 0)
+  return { text: cut, entities: kept.length ? kept : null }
+}
+/** Пропорции в ссылке: сайт заранее оставит место под картинку */
+const ratioTag = (f: FileRef) => (f.width && f.height ? `ar=${(f.width / f.height).toFixed(3)}` : '')
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -173,13 +190,16 @@ Deno.serve(async (req) => {
       return null
     }
     const url = db.storage.from('attachments').getPublicUrl(path).data.publicUrl
-    return video ? `${url}#video` : url
+    const tags = [video ? 'video' : '', ratioTag(f)].filter(Boolean)
+    return tags.length ? `${url}#${tags.join('&')}` : url
   }
 
   /** Пост из канала новостей → лента сайта */
   const channelPost = async (post: ChannelPost, edited: boolean) => {
-    const body = post.text ?? post.caption ?? ''
-    const entities = post.entities ?? post.caption_entities ?? null
+    const { text: body, entities } = stripSignature(
+      post.text ?? post.caption ?? '',
+      post.entities ?? post.caption_entities ?? null,
+    )
     if (edited) {
       await db.rpc('bot_channel_edit', { p_msg_id: post.message_id, p_body: body, p_entities: entities })
       return
@@ -211,11 +231,12 @@ Deno.serve(async (req) => {
       p_url: link,
       p_date: new Date(post.date * 1000).toISOString(),
     })
-    // пост — ответ на другой пост канала: на сайте над ним будет цитата
+    // ответ на другой пост канала (на сайте над ним будет цитата) и подпись автора
     const reply = post.reply_to_message
-    if (reply && (!reply.chat || reply.chat.id === post.chat.id)) {
-      await db.from('posts').update({ reply_tg: reply.message_id }).eq('tg_key', key)
-    }
+    const extra: Record<string, unknown> = {}
+    if (reply && (!reply.chat || reply.chat.id === post.chat.id)) extra.reply_tg = reply.message_id
+    if (post.author_signature) extra.tg_author = post.author_signature
+    if (Object.keys(extra).length) await db.from('posts').update(extra).eq('tg_key', key)
   }
 
   try {

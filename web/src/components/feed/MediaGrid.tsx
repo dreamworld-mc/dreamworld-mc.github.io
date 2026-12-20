@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { isVideoUrl } from '../../lib/api'
+import { isVideoUrl, mediaRatio } from '../../lib/api'
 import { Icon } from '../Icon'
 import { VideoPlayer, fmtTime } from './VideoPlayer'
 
@@ -8,11 +8,14 @@ export function MediaGrid({ urls }: { urls: string[] }) {
   const [open, setOpen] = useState<number | null>(null)
   if (!urls.length) return null
   const n = Math.min(urls.length, 5)
+  // у одиночного фото место под него известно заранее — лента не прыгает при загрузке
+  const r = n === 1 ? mediaRatio(urls[0]) : null
+  const single = r ? { aspectRatio: String(Math.min(3, Math.max(0.75, r))) } : undefined
   return (
     <>
-      <div className={`mg mg--${n}`}>
+      <div className={`mg mg--${n} ${single ? 'has-ratio' : ''}`}>
         {urls.map((u, i) => (
-          <button key={u + i} className="mg__item" onClick={() => setOpen(i)} aria-label="Открыть">
+          <button key={u + i} className="mg__item" style={single} onClick={() => setOpen(i)} aria-label="Открыть">
             {isVideoUrl(u) ? (
               <VideoThumb src={u} />
             ) : (

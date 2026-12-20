@@ -42,7 +42,9 @@ export interface Post {
   my_reaction: string | null
   comments: number
   /** до трёх последних комментаторов — для аватарок */
-  commenters?: string[]
+  commenters?: Commenter[]
+  /** подпись автора поста в Telegram-канале */
+  signature?: string | null
   /** пост — ответ на другой пост канала (цитата сверху, как в Telegram) */
   reply?: PostReply | null
 }
@@ -55,14 +57,34 @@ export interface PostReply {
   url?: string | null
 }
 
+export interface Commenter {
+  name: string
+  /** аватарка из Telegram; у игроков сайта — голова скина по нику */
+  avatar: string | null
+  tg: boolean
+}
+
+/** Автор комментария из обсуждения Telegram-канала */
+export interface TgAuthor {
+  name: string
+  avatar: string | null
+  color: number | null
+}
+
 export interface PostComment {
   id: string
   body: string
   created_at: string
   author: PostAuthor | null
+  tg?: TgAuthor | null
+  entities?: TextEntity[] | null
+  media?: string[]
+  /** файл, голосовое или видео — открываются в Telegram */
+  doc?: { title: string; size?: string; url: string } | null
+  reply?: { name: string | null; body: string; media: boolean; doc: string | null } | null
 }
 
-export const REACTIONS = ['👍', '❤️', '🔥', '😂', '😮', '😢', '🎉', '👎']
+export const REACTIONS = ['👍', '❤️', '🔥', '❤️‍🔥', '⚡', '🏆', '😂', '😮', '😢', '🎉', '👎', '🤝']
 export const MAX_POST = 4096
 export const PAGE = 15
 
@@ -86,11 +108,21 @@ interface DemoFeed {
   posts: (Omit<Post, 'reactions' | 'my_reaction' | 'comments' | 'author' | 'reply'> & {
     author_id: string | null
     reply_id?: string
+    tg_reactions?: Record<string, number>
   })[]
   reactions: { post_id: string; profile_id: string; emoji: string }[]
-  comments: { id: string; post_id: string; author_id: string; body: string; created_at: string }[]
+  comments: {
+    id: string
+    post_id: string
+    author_id: string | null
+    body: string
+    created_at: string
+    tg?: TgAuthor
+    reply_to?: string
+    doc?: PostComment['doc']
+  }[]
 }
-const FEED_KEY = 'dw-demo-feed-v2'
+const FEED_KEY = 'dw-demo-feed-v3'
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString()
 const AUTHORS: Record<string, PostAuthor> = {
   mrgr1zzx: { id: 'mrgr1zzx', nickname: 'mrgr1zzx', role: 'admin' },
@@ -121,6 +153,8 @@ function demoSeed(): DemoFeed {
       tg_url: 'https://t.me/DreamWorldNews/120',
       pinned: true,
       views: 214,
+      tg_reactions: { '⚡': 4, '🏆': 1 },
+      signature: 'mrgr1zz',
       created_at: ago(30),
       published_at: ago(30),
       author_id: null,
@@ -191,6 +225,24 @@ function demoSeed(): DemoFeed {
     comments: [
       { id: 'c1', post_id: 'p1', author_id: 'alex_builder', body: 'Наконец-то! Спасибо за починку спавна 🙏', created_at: ago(29) },
       { id: 'c2', post_id: 'p1', author_id: 'steve', body: 'Сборку не забудьте обновить, со старой не пустит.', created_at: ago(28) },
+      {
+        id: 'c3',
+        post_id: 'p1',
+        author_id: null,
+        tg: { name: 'AnnVi', avatar: null, color: 3 },
+        body: 'А где скачать новую сборку?',
+        created_at: ago(27.5),
+      },
+      {
+        id: 'c4',
+        post_id: 'p1',
+        author_id: null,
+        tg: { name: 'Разговоры DreamWorld’a 🙈', avatar: null, color: 5 },
+        body: '',
+        doc: { title: 'update 0.2.rar', size: '2.7 MB', url: 'https://t.me/DreamWorldNews' },
+        reply_to: 'c3',
+        created_at: ago(27),
+      },
     ],
   }
 }
@@ -213,7 +265,8 @@ function demoPost(db: DemoFeed, p: DemoFeed['posts'][number], me: Profile | null
   const rs = db.reactions.filter((r) => r.post_id === p.id)
   const counts = new Map<string, number>()
   rs.forEach((r) => counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1))
-  const { author_id, reply_id, ...rest } = p
+  const { author_id, reply_id, tg_reactions, ...rest } = p
+  for (const [e, n] of Object.entries(tg_reactions ?? {})) counts.set(e, (counts.get(e) ?? 0) + n)
   const replied = reply_id ? db.posts.find((x) => x.id === reply_id) : undefined
   return {
     ...rest,
@@ -226,7 +279,17 @@ function demoPost(db: DemoFeed, p: DemoFeed['posts'][number], me: Profile | null
     reactions: [...counts].map(([emoji, count]) => ({ emoji, count })).sort((a, b) => b.count - a.count),
     my_reaction: rs.find((r) => r.profile_id === me?.id)?.emoji ?? null,
     comments: db.comments.filter((c) => c.post_id === p.id).length,
-    commenters: [...new Set(db.comments.filter((c) => c.post_id === p.id).reverse().map((c) => demoAuthor(c.author_id, me)!.nickname))].slice(0, 3),
+    commenters: [
+      ...new Map(
+        db.comments
+          .filter((c) => c.post_id === p.id)
+          .reverse()
+          .map((c): [string, Commenter] => {
+            const name = c.tg?.name ?? demoAuthor(c.author_id, me)?.nickname ?? '?'
+            return [name, { name, avatar: c.tg?.avatar ?? null, tg: Boolean(c.tg) }]
+          }),
+      ).values(),
+    ].slice(0, 3),
   }
 }
 const demoMe = () => localStorage.getItem('dw-demo-user')
@@ -252,8 +315,15 @@ export async function loadFeed(filter: FeedFilter, before: string | null, me: Pr
   }
   const { data, error } = await supabase.rpc('feed', { p_filter: filter, p_before: before, p_limit: PAGE })
   if (error) throw fail(error)
-  return data as { posts: Post[]; pinned: Post | null }
+  const res = data as { posts: Post[]; pinned: Post | null }
+  return { posts: res.posts.map(norm), pinned: res.pinned && norm(res.pinned) }
 }
+
+/** старый ответ сервера отдавал комментаторов просто ником */
+const norm = (p: Post): Post => ({
+  ...p,
+  commenters: p.commenters?.map((c) => (typeof c === 'string' ? { name: c, avatar: null, tg: false } : c)),
+})
 
 export async function getPost(id: string, me: Profile | null): Promise<Post | null> {
   if (!supabase) {
@@ -263,7 +333,7 @@ export async function getPost(id: string, me: Profile | null): Promise<Post | nu
   }
   const { data, error } = await supabase.rpc('get_post', { p_id: id })
   if (error) throw fail(error)
-  return (data as Post | null) ?? null
+  return data ? norm(data as Post) : null
 }
 
 export async function postsToReview(me: Profile | null) {
@@ -383,9 +453,19 @@ export async function reactPost(id: string, emoji: string) {
 
 export async function listComments(postId: string, me: Profile | null): Promise<PostComment[]> {
   if (!supabase) {
-    return readFeed()
-      .comments.filter((c) => c.post_id === postId)
-      .map((c) => ({ id: c.id, body: c.body, created_at: c.created_at, author: demoAuthor(c.author_id, me) }))
+    const all = readFeed().comments.filter((c) => c.post_id === postId)
+    return all.map((c) => {
+      const r = c.reply_to ? all.find((x) => x.id === c.reply_to) : undefined
+      return {
+        id: c.id,
+        body: c.body,
+        created_at: c.created_at,
+        author: demoAuthor(c.author_id, me),
+        tg: c.tg ?? null,
+        doc: c.doc ?? null,
+        reply: r ? { name: r.tg?.name ?? demoAuthor(r.author_id, me)?.nickname ?? null, body: r.body, media: false, doc: r.doc?.title ?? null } : null,
+      }
+    })
   }
   const { data, error } = await supabase.rpc('post_comments_list', { p_post: postId })
   if (error) throw fail(error)

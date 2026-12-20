@@ -161,14 +161,51 @@ export const MAX_ATTACHMENTS = 10
 export const MAX_IMAGE_MB = 10
 export const MAX_VIDEO_MB = 50
 
-/** Ссылка ведёт на видео? (по расширению; в демо видео помечены #video) */
-export const isVideoUrl = (url: string) => /\.(mp4|webm|mov)(\?|$)/i.test(url) || url.endsWith('#video')
+/** Ссылка ведёт на видео? (по расширению или по метке #video в конце ссылки) */
+export const isVideoUrl = (url: string) => /\.(mp4|webm|mov)(\?|#|$)/i.test(url) || /#(?:[^#]*&)?video(?:&|$)/.test(url)
+
+/** Пропорции картинки (ширина / высота), если они записаны в ссылке: …#ar=1.778 */
+export const mediaRatio = (url: string) => {
+  const m = url.match(/[#&]ar=([\d.]+)/)
+  const r = m ? parseFloat(m[1]) : NaN
+  return Number.isFinite(r) && r > 0 ? r : null
+}
+
+/** Узнаём размеры фото или видео до загрузки — чтобы лента заранее оставила под них место */
+function measure(f: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(f)
+    const done = (r: number | null) => {
+      URL.revokeObjectURL(url)
+      resolve(r && Number.isFinite(r) ? r : null)
+    }
+    setTimeout(() => done(null), 4000)
+    if (f.type.startsWith('video/')) {
+      const v = document.createElement('video')
+      v.preload = 'metadata'
+      v.onloadedmetadata = () => done(v.videoWidth / v.videoHeight)
+      v.onerror = () => done(null)
+      v.src = url
+    } else {
+      const img = new Image()
+      img.onload = () => done(img.naturalWidth / img.naturalHeight)
+      img.onerror = () => done(null)
+      img.src = url
+    }
+  })
+}
+const tagged = (url: string, video: boolean, ratio: number | null) => {
+  const tags = [video ? 'video' : '', ratio ? `ar=${ratio.toFixed(3)}` : ''].filter(Boolean)
+  return tags.length ? `${url}#${tags.join('&')}` : url
+}
 
 export async function uploadAttachments(userId: string, files: File[]) {
   if (!supabase) {
     // демо: фото сохраняем уменьшенными, видео — только до перезагрузки страницы
     return Promise.all(
-      files.map((f) => (f.type.startsWith('video/') ? Promise.resolve(URL.createObjectURL(f) + '#video') : fileToSmallDataUrl(f))),
+      files.map(async (f) =>
+        f.type.startsWith('video/') ? tagged(URL.createObjectURL(f), true, await measure(f)) : fileToSmallDataUrl(f),
+      ),
     )
   }
   const urls: string[] = []
@@ -177,7 +214,8 @@ export async function uploadAttachments(userId: string, files: File[]) {
     const path = `${userId}/${Date.now()}-${i}.${ext}`
     const { error } = await supabase.storage.from('attachments').upload(path, f, { contentType: f.type })
     if (error) throw new Error(`Не удалось загрузить «${f.name}»: ${error.message}`)
-    urls.push(supabase.storage.from('attachments').getPublicUrl(path).data.publicUrl)
+    const url = supabase.storage.from('attachments').getPublicUrl(path).data.publicUrl
+    urls.push(tagged(url, f.type.startsWith('video/'), await measure(f)))
   }
   return urls
 }

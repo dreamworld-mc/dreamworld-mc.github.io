@@ -42,7 +42,7 @@ npm run dev
 
 1. Зарегистрируйся на [supabase.com](https://supabase.com) и создай проект (бесплатный тариф).
 2. Открой **SQL Editor → New query**. По очереди выполни (**Run**) файлы
-   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql` и `0007_replies.sql`.
+   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql`, `0007_replies.sql` и `0008_tg_sync.sql`.
    Новые файлы в этой папке выполняй так же, по порядку.
 3. **Authentication → Sign In / Providers → Email**: выключи **Confirm email** и сохрани.
    Вход идёт по нику, поэтому подтверждать почту не нужно.
@@ -78,7 +78,9 @@ npm run dev
 
 Старые посты канала переносит функция `channel-import` (`supabase/functions/channel-import`):
 она читает открытую страницу t.me/s/<канал> по 20 постов за вызов и не создаёт дублей;
-повторный запуск обновляет просмотры и ответы на посты.
+повторный запуск обновляет просмотры, реакции, ответы на посты и переносит комментарии из обсуждения.
+Свежие посты обновляются сами раз в час (pg_cron, задача `channel-sync`).
+Посты и комментарии канала, удалённые на сайте, при переносе больше не возвращаются.
 Вызывается POST-запросом с заголовком `x-import-key` = секрет бота из `private.settings`.
 
 Забытый пароль игрока можно сбросить в Supabase: **Authentication → Users**.

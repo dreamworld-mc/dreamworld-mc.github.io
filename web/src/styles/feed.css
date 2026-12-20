@@ -641,6 +641,14 @@
   height: auto;
   max-height: 520px;
 }
+.mg--1.has-ratio .mg__item {
+  max-height: 560px;
+}
+.mg--1.has-ratio .mg__item img,
+.mg--1.has-ratio .mg__item video {
+  height: 100%;
+  max-height: none;
+}
 .mg--2 {
   grid-template-columns: 1fr 1fr;
   aspect-ratio: 2 / 1.15;
@@ -1473,5 +1481,200 @@
     width: 60px;
     height: 60px;
     margin-top: -14px;
+  }
+}
+
+/* ---------- оформление текста постов ---------- */
+.tgpost__text:has(.rt-p, .rt-title) {
+  white-space: normal;
+}
+.rt-p,
+.rt-title {
+  white-space: pre-wrap;
+}
+.rt-p + .rt-p,
+.rt-title + .rt-p,
+.rt-p + .rt-tags {
+  margin-top: 0.7em;
+}
+.rt-title {
+  margin-bottom: 0.15em;
+  font-size: 1.12em;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #fff;
+}
+.rt-title b {
+  font-weight: 700;
+}
+.rt-li {
+  display: block;
+  position: relative;
+  padding-left: 1.2em;
+}
+.rt-li::before {
+  content: '';
+  position: absolute;
+  left: 0.25em;
+  top: 0.68em;
+  width: 5px;
+  height: 5px;
+  background: var(--yellow);
+}
+.rt-li + .rt-li {
+  margin-top: 0.2em;
+}
+.rt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rt-tag {
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  color: var(--yellow);
+  background: rgba(255, 210, 63, 0.09);
+  border: 1px solid rgba(255, 210, 63, 0.22);
+}
+
+/* ---------- аватарки: скин, фото из Telegram или буква ---------- */
+.face {
+  flex: none;
+  border-radius: 4px;
+  object-fit: cover;
+}
+img.face[src*='mc-heads'] {
+  image-rendering: pixelated;
+}
+.face--letter {
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
+  user-select: none;
+}
+.face--c0 { background: linear-gradient(#ff885e, #ff516a); }
+.face--c1 { background: linear-gradient(#ffcd6a, #ffa85c); }
+.face--c2 { background: linear-gradient(#a0de7e, #54cb68); }
+.face--c3 { background: linear-gradient(#53edd6, #28c9b7); }
+.face--c4 { background: linear-gradient(#72d5fd, #2a9ef1); }
+.face--c5 { background: linear-gradient(#e0a2f3, #d669ed); }
+.face--c6 { background: linear-gradient(#82b1ff, #665fff); }
+.face--c7 { background: linear-gradient(#ff8aac, #ff5a8c); }
+.face-text--c0 { color: #ff7a6a !important; }
+.face-text--c1 { color: #ffb35c !important; }
+.face-text--c2 { color: #7fd66c !important; }
+.face-text--c3 { color: #4fe0cc !important; }
+.face-text--c4 { color: #5cbcff !important; }
+.face-text--c5 { color: #dd8cf0 !important; }
+.face-text--c6 { color: #8c9dff !important; }
+.face-text--c7 { color: #ff7fa6 !important; }
+.tgpost__faces .face {
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
+  border: 2px solid var(--card);
+  font-size: 11px !important;
+}
+.tgpost__faces img.face {
+  background: var(--card-2);
+}
+
+/* ---------- комментарии из Telegram ---------- */
+.comment__src {
+  padding: 0 5px;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #5cbcff;
+  background: rgba(92, 188, 255, 0.1);
+}
+.comment__quote {
+  display: flex;
+  flex-direction: column;
+  margin: 5px 0 3px;
+  padding: 3px 8px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  border-left: 3px solid var(--yellow);
+  border-radius: 2px 6px 6px 2px;
+  background: rgba(255, 210, 63, 0.07);
+}
+.comment__quote b {
+  color: var(--yellow);
+  font-weight: 600;
+}
+.comment__quote span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.comment__media {
+  margin: 6px 0 2px;
+  width: min(320px, 62vw);
+  overflow: hidden;
+  border-radius: 6px;
+}
+.comment__media img {
+  border-radius: 0 !important;
+  image-rendering: auto !important;
+}
+.comment__doc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.comment__docicon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  color: #000;
+  background: var(--yellow);
+}
+.comment__doctext {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.84rem;
+}
+.comment__doctext b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.comment__doctext span {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.comment__doc:hover .comment__doctext b {
+  color: var(--yellow);
+}
+.comment p a {
+  color: var(--yellow);
+}
+.reactions__picker {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  border-radius: 10px;
+}
+
+/* пока лента не встала на последний пост — не показываем её, потом мягко проявляем */
+.feed__list.is-placing {
+  opacity: 0;
+}
+.feed--chat .feed__list {
+  animation: feed-in 0.25s ease-out;
+}
+@keyframes feed-in {
+  from {
+    opacity: 0;
   }
 }

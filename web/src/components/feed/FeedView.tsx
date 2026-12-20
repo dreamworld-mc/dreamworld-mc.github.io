@@ -28,7 +28,8 @@ const feedEnd = () => {
   const inset = bar && getComputedStyle(bar).position === 'fixed' ? bar.getBoundingClientRect().height : 0
   return Math.min(max, el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + inset)
 }
-const toBottom = (smooth = false) => window.scrollTo({ top: feedEnd(), behavior: smooth ? 'smooth' : 'auto' })
+// 'instant', а не 'auto': у страницы плавная прокрутка в CSS, и 'auto' перематывал бы всю ленту на глазах
+const toBottom = (smooth = false) => window.scrollTo({ top: feedEnd(), behavior: smooth ? 'smooth' : 'instant' })
 
 /**
  * Лента в стиле Telegram-канала: для гостей (/news) и в кабинете (/app).
@@ -306,7 +307,7 @@ export function FeedView() {
           </p>
         </div>
       ) : (
-        <div className="feed__list" ref={list}>
+        <div className={`feed__list ${ready ? '' : 'is-placing'}`} ref={list}>
           {chat && (loader || <div className="feed__start muted small">Начало канала</div>)}
           {shown.map((p, i) => {
             const day = dayLabel(p.published_at ?? p.created_at)
