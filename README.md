@@ -42,7 +42,7 @@ npm run dev
 
 1. Зарегистрируйся на [supabase.com](https://supabase.com) и создай проект (бесплатный тариф).
 2. Открой **SQL Editor → New query**. По очереди выполни (**Run**) файлы
-   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql`, `0007_replies.sql` и `0008_tg_sync.sql`.
+   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql`, `0006_surprise.sql`, `0007_replies.sql`, `0008_tg_sync.sql` и `0009_live_comments.sql`.
    Новые файлы в этой папке выполняй так же, по порядку.
 3. **Authentication → Sign In / Providers → Email**: выключи **Confirm email** и сохрани.
    Вход идёт по нику, поэтому подтверждать почту не нужно.
@@ -81,6 +81,10 @@ npm run dev
 повторный запуск обновляет просмотры, реакции, ответы на посты и переносит комментарии из обсуждения.
 Свежие посты обновляются сами раз в час (pg_cron, задача `channel-sync`).
 Посты и комментарии канала, удалённые на сайте, при переносе больше не возвращаются.
+
+Комментарии приходят на сайт сразу: бот состоит в группе обсуждения канала и молча читает её
+(в @BotFather у бота выключен privacy mode). Правки комментариев и реакции на посты тоже обновляются сразу,
+а удалённые в Telegram комментарии пропадают с сайта при ежечасном обновлении.
 Вызывается POST-запросом с заголовком `x-import-key` = секрет бота из `private.settings`.
 
 Забытый пароль игрока можно сбросить в Supabase: **Authentication → Users**.

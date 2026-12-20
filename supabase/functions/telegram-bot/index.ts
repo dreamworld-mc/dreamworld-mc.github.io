@@ -15,6 +15,9 @@
 // Канал новостей: добавь бота администратором в канал (@DreamWorldNews) —
 // новые посты с фото и видео сами появятся в ленте на сайте, правки тоже.
 //
+// Группа обсуждения канала: бот молча читает комментарии к постам и сразу переносит их на сайт
+// (правки тоже). Реакции на посты канала обновляются сразу.
+//
 // Бот никогда не пишет в канал и в чужие группы: там он только молча читает.
 // Пока сайт не открыт для игроков (Админ-панель → Настройки), бот о нём не упоминает.
 //
@@ -54,6 +57,7 @@ interface Config {
   secret: string | null
   welcome: string | null
   group: number | null
+  discussion: number | null
   channel: string
   site_public: boolean
   admins: number[]
@@ -80,13 +84,35 @@ type ChannelPost = {
 const MAX_TG_FILE = 20 * 1024 * 1024
 type Msg = {
   message_id: number
+  date: number
   chat: { id: number; type: string; title?: string }
   from?: { id: number; is_bot?: boolean; username?: string; first_name?: string; last_name?: string }
+  sender_chat?: { id: number; title?: string; username?: string }
   text?: string
   caption?: string
+  entities?: Entity[]
+  caption_entities?: Entity[]
   reply_to_message?: Msg & { reply_markup?: { inline_keyboard?: Button[][] } }
   new_chat_members?: { id: number }[]
   migrate_to_chat_id?: number
+  // группа обсуждения канала
+  message_thread_id?: number
+  is_automatic_forward?: boolean
+  forward_origin?: { type: string; message_id?: number }
+  forward_from_message_id?: number
+  photo?: FileRef[]
+  video?: FileRef
+  video_note?: FileRef
+  animation?: FileRef
+  voice?: FileRef
+  audio?: FileRef & { title?: string; file_name?: string }
+  document?: FileRef & { file_name?: string }
+  sticker?: FileRef & { emoji?: string }
+}
+type ReactionCount = {
+  chat: { id: number; username?: string }
+  message_id: number
+  reactions: { type: { type: string; emoji?: string }; total_count: number }[]
 }
 
 type Entity = { type: string; offset: number; length: number; url?: string }
@@ -104,6 +130,20 @@ function stripSignature(text: string, entities: Entity[] | null) {
 }
 /** Пропорции в ссылке: сайт заранее оставит место под картинку */
 const ratioTag = (f: FileRef) => (f.width && f.height ? `ar=${(f.width / f.height).toFixed(3)}` : '')
+
+/** Эмодзи без «цветного» модификатора — добавим, чтобы сердечко не было чёрным (как при переносе) */
+const fixEmoji = (e: string) => {
+  if (e.startsWith('❤') && e[1] !== '\uFE0F') e = '❤\uFE0F' + e.slice(1)
+  if (['☃', '✍', '🕊'].includes(e)) e += '\uFE0F'
+  return e
+}
+const fmtSize = (n?: number) =>
+  !n ? undefined : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
+const sha = async (s: string) =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s)))]
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 20)
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -136,7 +176,8 @@ Deno.serve(async (req) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    return (await r.json()) as { ok: boolean; result?: { message_id: number; file_path?: string } }
+    // deno-lint-ignore no-explicit-any
+    return (await r.json()) as { ok: boolean; result?: any }
   }
   const say = (chat: number, text: string, extra: Record<string, unknown> = {}) =>
     tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true, ...extra })
@@ -175,13 +216,13 @@ Deno.serve(async (req) => {
   }
 
   /** Скачивает файл из Telegram и кладёт в хранилище сайта. Возвращает ссылку или null. */
-  const saveFile = async (f: FileRef, ext: string, mime: string, video: boolean) => {
+  const saveFile = async (f: FileRef, ext: string, mime: string, video: boolean, dir = 'channel') => {
     if (f.file_size && f.file_size > MAX_TG_FILE) return null
     const info = await tg('getFile', { file_id: f.file_id })
     if (!info.ok || !info.result?.file_path) return null
     const r = await fetch(`https://api.telegram.org/file/bot${cfg.token}/${info.result.file_path}`)
     if (!r.ok) return null
-    const path = `channel/${crypto.randomUUID()}.${ext}`
+    const path = `${dir}/${crypto.randomUUID()}.${ext}`
     const { error: upErr } = await db.storage.from('attachments').upload(path, new Uint8Array(await r.arrayBuffer()), {
       contentType: mime,
     })
@@ -239,8 +280,119 @@ Deno.serve(async (req) => {
     if (Object.keys(extra).length) await db.from('posts').update(extra).eq('tg_key', key)
   }
 
+  /** Аватарка автора комментария: сохраняем один раз на имя, как и при переносе со страницы канала */
+  const avatarOf = async (name: string, user?: number, chat?: number) => {
+    const { data: known } = await db.rpc('bot_known_avatar', { p_name: name })
+    if (known) return known as string
+    let fileId: string | undefined
+    if (chat) fileId = (await tg('getChat', { chat_id: chat })).result?.photo?.small_file_id
+    else if (user) {
+      const sizes = (await tg('getUserProfilePhotos', { user_id: user, limit: 1 })).result?.photos?.[0] as FileRef[] | undefined
+      fileId = sizes?.[Math.min(1, sizes.length - 1)]?.file_id
+    }
+    if (!fileId) return null
+    const info = await tg('getFile', { file_id: fileId })
+    if (!info.ok || !info.result?.file_path) return null
+    const r = await fetch(`https://api.telegram.org/file/bot${cfg.token}/${info.result.file_path}`)
+    if (!r.ok) return null
+    const path = `tg-avatars/${await sha(name)}.jpg`
+    const { error: upErr } = await db.storage
+      .from('attachments')
+      .upload(path, new Uint8Array(await r.arrayBuffer()), { contentType: 'image/jpeg', upsert: true })
+    return upErr ? null : db.storage.from('attachments').getPublicUrl(path).data.publicUrl
+  }
+
+  /** Сообщение в группе обсуждения канала → комментарий к посту на сайте. В группу бот ничего не пишет. */
+  const discussion = async (msg: Msg, edited: boolean) => {
+    const postOf = (m?: Msg) => (m?.is_automatic_forward ? (m.forward_origin?.message_id ?? m.forward_from_message_id ?? null) : null)
+    // пост канала переслан в группу — запоминаем, к какому посту его ветка комментариев
+    if (msg.is_automatic_forward) {
+      const tgId = postOf(msg)
+      if (tgId) await db.rpc('bot_thread', { p_chat: msg.chat.id, p_msg: msg.message_id, p_post_tg: tgId })
+      return
+    }
+    const reply = msg.reply_to_message
+    const postTg = postOf(reply)
+    if (reply && postTg) await db.rpc('bot_thread', { p_chat: msg.chat.id, p_msg: reply.message_id, p_post_tg: postTg })
+    const { data: target } = await db.rpc('bot_comment_target', {
+      p_thread: msg.message_thread_id ?? null,
+      p_post_tg: postTg,
+      p_reply_to: reply && !postTg ? reply.message_id : null,
+      p_tg_id: msg.message_id,
+    })
+    // обычная переписка в группе (не комментарий к посту) на сайт не попадает
+    if (!target) return
+    const body = (msg.text ?? msg.caption ?? '').slice(0, 4000)
+    const ents = msg.entities ?? msg.caption_entities ?? null
+    if (edited) {
+      await db
+        .from('post_comments')
+        .update({ body, entities: ents?.length ? ents : null })
+        .eq('post_id', target.post_id)
+        .eq('tg_id', msg.message_id)
+      return
+    }
+    const link = `${CHANNEL}/${target.post_tg}?comment=${msg.message_id}`
+    let doc: { title: string; size?: string; url: string } | null = null
+    if (msg.document) doc = { title: msg.document.file_name ?? 'Файл', size: fmtSize(msg.document.file_size), url: link }
+    else if (msg.voice) doc = { title: '🎤 Голосовое сообщение', url: link }
+    else if (msg.audio) doc = { title: `🎵 ${msg.audio.title ?? msg.audio.file_name ?? 'Аудио'}`, size: fmtSize(msg.audio.file_size), url: link }
+    else if (msg.video || msg.video_note || msg.animation) doc = { title: '🎬 Видео', url: link }
+    else if (msg.sticker && !body) doc = { title: `${msg.sticker.emoji ?? '🃏'} Стикер`, url: link }
+    const media: string[] = []
+    if (msg.photo?.length) {
+      const url = await saveFile(msg.photo[msg.photo.length - 1], 'jpg', 'image/jpeg', false, 'channel/comments')
+      if (url) media.push(url)
+    }
+    if (!body && !media.length && !doc) return
+    const sc = msg.sender_chat
+    const name = (sc ? (sc.title ?? sc.username) : [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ')) || 'Участник'
+    // цвет имени как в Telegram: по номеру пользователя или чата
+    const peer = Math.abs(Number(String(sc?.id ?? msg.from?.id ?? 0).replace(/^-100/, '')))
+    const { error: insErr } = await db.from('post_comments').upsert(
+      {
+        post_id: target.post_id,
+        author_id: null,
+        body,
+        entities: ents?.length ? ents : null,
+        media,
+        doc,
+        tg_id: msg.message_id,
+        tg_name: name.slice(0, 64),
+        tg_avatar: await avatarOf(name, sc ? undefined : msg.from?.id, sc?.id),
+        tg_color: peer % 7,
+        reply_tg: reply && !postTg ? reply.message_id : null,
+        created_at: new Date(msg.date * 1000).toISOString(),
+      },
+      { onConflict: 'post_id,tg_id', ignoreDuplicates: true },
+    )
+    if (insErr) console.error(insErr)
+  }
+
   try {
     const update = await req.json()
+    // реакции подписчиков на пост канала
+    const rc: ReactionCount | undefined = update.message_reaction_count
+    if (rc) {
+      if (rc.chat.username?.toLowerCase() === cfg.channel.replace(/^@/, '').toLowerCase()) {
+        const counts: Record<string, number> = {}
+        for (const r of rc.reactions) {
+          if (r.type.type === 'emoji' && r.type.emoji) counts[fixEmoji(r.type.emoji)] = r.total_count
+        }
+        await db
+          .from('posts')
+          .update({ tg_reactions: Object.keys(counts).length ? counts : null })
+          .eq('source', 'telegram')
+          .contains('tg_ids', [rc.message_id])
+      }
+      return new Response('ok')
+    }
+    // правки сообщений нужны только в группе обсуждения
+    if (update.edited_message) {
+      const em: Msg = update.edited_message
+      if (cfg.discussion && em.chat.id === cfg.discussion) await discussion(em, true)
+      return new Response('ok')
+    }
     const cp: ChannelPost | undefined = update.channel_post ?? update.edited_channel_post
     if (cp) {
       if (cp.chat.username?.toLowerCase() === cfg.channel.replace(/^@/, '').toLowerCase()) {
@@ -256,6 +408,11 @@ Deno.serve(async (req) => {
 
     // ================= группы =================
     if (msg.chat.type !== 'private') {
+      // группа обсуждения канала: только молча читаем комментарии
+      if (cfg.discussion && chat === cfg.discussion && chat !== cfg.group) {
+        await discussion(msg, false)
+        return new Response('ok')
+      }
       if (msg.migrate_to_chat_id && chat === cfg.group) {
         await db.rpc('bot_migrate_group', { p_old: chat, p_new: msg.migrate_to_chat_id })
         return new Response('ok')

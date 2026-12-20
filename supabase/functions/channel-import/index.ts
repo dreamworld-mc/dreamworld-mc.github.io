@@ -242,9 +242,10 @@ interface WebComment {
   replyTo: number | null
 }
 
-function parseComments(html: string, channel: string, postId: number): WebComment[] {
+/** null — страницу обсуждения не удалось прочитать (тогда ничего не удаляем) */
+function parseComments(html: string, channel: string, postId: number): WebComment[] | null {
   const list = html.indexOf('tgme_post_discussion js-message_history')
-  if (list < 0) return []
+  if (list < 0) return null
   html = html.slice(list)
   const starts = [...html.matchAll(/data-post-id="(\d+)"/g)].map((m) => ({ id: Number(m[1]), at: m.index! }))
   const out: WebComment[] = []
@@ -321,7 +322,7 @@ Deno.serve(async (req) => {
   // проверка: что видно в комментариях поста, ничего не сохраняя
   if (commentsOf) {
     const w = await fetch(`https://t.me/${channel}/${commentsOf}?embed=1&discussion=1&comments_limit=100`, { headers })
-    return Response.json(parseComments(await w.text(), channel, commentsOf))
+    return Response.json(parseComments(await w.text(), channel, commentsOf) ?? { error: 'no discussion' })
   }
 
   const page = await fetch(`https://t.me/s/${channel}${before ? `?before=${before}` : ''}`, { headers })
@@ -416,10 +417,23 @@ Deno.serve(async (req) => {
     if (!comments || !postId) continue
     const w = await fetch(`https://t.me/${channel}/${p.id}?embed=1&discussion=1&comments_limit=100`, { headers })
     if (!w.ok) continue
-    const list = parseComments(await w.text(), channel, p.id).filter((c) => !hiddenComments.has(c.id))
-    if (!list.length) continue
-    const { data: have } = await db.from('post_comments').select('tg_id').eq('post_id', postId).not('tg_id', 'is', null)
+    const all = parseComments(await w.text(), channel, p.id)
+    if (!all) continue
+    const { data: have } = await db
+      .from('post_comments')
+      .select('id, tg_id, created_at')
+      .eq('post_id', postId)
+      .not('tg_id', 'is', null)
     const haveIds = new Set((have ?? []).map((h) => Number(h.tg_id)))
+    // удалили в Telegram — убираем и с сайта (бот об удалениях не узнаёт).
+    // Только если видны все комментарии поста и запись не совсем свежая.
+    if (all.length < 100) {
+      const seen = new Set(all.map((c) => c.id))
+      const old = Date.now() - 15 * 60_000
+      const gone = (have ?? []).filter((h) => !seen.has(Number(h.tg_id)) && Date.parse(h.created_at) < old).map((h) => h.id)
+      if (gone.length) await db.from('post_comments').delete().in('id', gone)
+    }
+    const list = all.filter((c) => !hiddenComments.has(c.id))
     for (const c of list) {
       if (haveIds.has(c.id)) continue
       let avatar = avatars.get(c.name) ?? null
