@@ -42,7 +42,7 @@ npm run dev
 
 1. Зарегистрируйся на [supabase.com](https://supabase.com) и создай проект (бесплатный тариф).
 2. Открой **SQL Editor → New query**. По очереди выполни (**Run**) файлы
-   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql` и `0005_feed.sql`.
+   `supabase/migrations/0001_init.sql`, `0002_applications.sql`, `0003_profile.sql`, `0004_telegram.sql`, `0005_feed.sql` и `0006_surprise.sql`.
    Новые файлы в этой папке выполняй так же, по порядку.
 3. **Authentication → Sign In / Providers → Email**: выключи **Confirm email** и сохрани.
    Вход идёт по нику, поэтому подтверждать почту не нужно.

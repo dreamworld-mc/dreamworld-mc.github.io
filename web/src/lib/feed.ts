@@ -41,6 +41,8 @@ export interface Post {
   reactions: { emoji: string; count: number }[]
   my_reaction: string | null
   comments: number
+  /** до трёх последних комментаторов — для аватарок */
+  commenters?: string[]
 }
 
 export interface PostComment {
@@ -192,6 +194,7 @@ function demoPost(db: DemoFeed, p: DemoFeed['posts'][number], me: Profile | null
     reactions: [...counts].map(([emoji, count]) => ({ emoji, count })).sort((a, b) => b.count - a.count),
     my_reaction: rs.find((r) => r.profile_id === me?.id)?.emoji ?? null,
     comments: db.comments.filter((c) => c.post_id === p.id).length,
+    commenters: [...new Set(db.comments.filter((c) => c.post_id === p.id).reverse().map((c) => demoAuthor(c.author_id, me)!.nickname))].slice(0, 3),
   }
 }
 const demoMe = () => localStorage.getItem('dw-demo-user')

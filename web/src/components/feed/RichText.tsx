@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { TextEntity } from '../../lib/feed'
 
-const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,:;"')\]!?])|(@[A-Za-z0-9_]{4,32})/g
+const URL_RE = /(https?:\/\/[^\s<]+[^\s<.,:;"')\]!?])|(@[A-Za-z0-9_]{4,32})|(#[\p{L}\d_]+)/gu
 
 /** Обычный текст: ссылки и @упоминания становятся кликабельными */
 function linkify(text: string, key = ''): ReactNode[] {
@@ -9,6 +9,15 @@ function linkify(text: string, key = ''): ReactNode[] {
   let last = 0
   for (const m of text.matchAll(URL_RE)) {
     if (m.index! > last) out.push(text.slice(last, m.index))
+    if (m[3]) {
+      out.push(
+        <span key={`${key}${m.index}`} className="hashtag">
+          {m[3]}
+        </span>,
+      )
+      last = m.index! + m[0].length
+      continue
+    }
     const href = m[1] ?? `https://t.me/${m[2].slice(1)}`
     out.push(
       <a key={`${key}${m.index}`} href={href} target="_blank" rel="noreferrer">
@@ -51,6 +60,12 @@ function wrap(e: TextEntity, text: string, child: ReactNode, key: string): React
           {child}
         </a>
       )
+    case 'hashtag':
+      return (
+        <span key={key} className="hashtag">
+          {child}
+        </span>
+      )
     case 'mention':
       return (
         <a key={key} href={`https://t.me/${text.slice(1)}`} target="_blank" rel="noreferrer">
@@ -78,7 +93,7 @@ export function RichText({ text, entities }: { text: string; entities: TextEntit
     if (a >= b) continue
     const piece = text.slice(a, b)
     const active = entities.filter((e) => e.offset <= a && e.offset + e.length >= b)
-    const hasLink = active.some((e) => ['url', 'text_link', 'mention'].includes(e.type))
+    const hasLink = active.some((e) => ['url', 'text_link', 'mention', 'hashtag'].includes(e.type))
     let node: ReactNode = hasLink ? piece : linkify(piece, `${a}-`)
     active.forEach((e, j) => {
       node = wrap(e, text.slice(e.offset, e.offset + e.length), node, `${a}-${j}`)

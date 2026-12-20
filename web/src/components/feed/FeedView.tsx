@@ -6,6 +6,11 @@ import { Icon } from '../Icon'
 import { PostCard } from './PostCard'
 import { PostEditor } from './PostEditor'
 import { dayLabel } from './time'
+import { SITE } from '../../config'
+import { headUrl } from '../../lib/format'
+import { isVideoUrl } from '../../lib/api'
+import dwNews from '../../assets/brand/dw-news.webp'
+import '../../styles/feed.css'
 
 const FILTERS: { id: FeedFilter; label: string }[] = [
   { id: 'all', label: 'Все' },
@@ -106,13 +111,27 @@ export function FeedView() {
 
   return (
     <div className="feed">
+      <header className="feed__channel">
+        <img className="feed__logo" src={dwNews} alt="" width={56} height={56} />
+        <div className="feed__title">
+          <h1>DreamWorld · Новости</h1>
+          <span>Новости сервера и объявления игроков</span>
+        </div>
+        <a className="feed__tg" href={SITE.links.telegram} target="_blank" rel="noreferrer" title="Канал в Telegram">
+          <Icon name="telegram" size={18} />
+          <span>Канал</span>
+        </a>
+      </header>
+
       {pinned && filter !== 'review' && (
         <button className="pinbar" onClick={goPinned}>
-          <Icon name="pin" size={16} />
+          <span className="pinbar__line" />
           <span className="pinbar__text">
             <b>Закреплённое сообщение</b>
-            <span>{pinned.body.split('\n')[0] || 'Фото'}</span>
+            <span>{pinned.body.split('\n').find((l) => l.trim()) || 'Фото'}</span>
           </span>
+          {pinned.media[0] && !isVideoUrl(pinned.media[0]) && <img className="pinbar__thumb" src={pinned.media[0]} alt="" />}
+          <Icon name="pin" size={16} />
         </button>
       )}
 
@@ -130,10 +149,11 @@ export function FeedView() {
         )}
       </div>
 
-      {player && !composing && (
+      {player && !composing && me && (
         <button className="feed__new" onClick={() => setComposing(true)}>
-          <Icon name="news" size={18} />
-          <span>{staff ? 'Написать пост' : 'Разместить объявление'}</span>
+          <img src={headUrl(me.nickname, 64)} alt="" width={36} height={36} />
+          <span>{staff ? `Что нового, ${me.nickname}?` : 'Продаёшь, ищешь людей в город? Размести объявление'}</span>
+          <Icon name="image" size={18} />
         </button>
       )}
       {player && composing && me && (

@@ -17,7 +17,6 @@ import { MediaGrid } from './MediaGrid'
 import { Comments } from './Comments'
 import { PostEditor } from './PostEditor'
 import { clock, compact, pluralize } from './time'
-import dwLogo from '../../assets/brand/dw.webp'
 
 const LONG = 700
 
@@ -133,58 +132,73 @@ export function PostCard({
       />
     )
 
-  return (
-    <article ref={ref} id={`post-${post.id}`} className={`tgpost ${highlight ? 'is-highlight' : ''} ${post.pinned ? 'is-pinned' : ''}`}>
-      <header className="tgpost__head">
-        {isNews ? (
-          <img className="tgpost__avatar tgpost__avatar--dw" src={dwLogo} alt="" width={40} height={40} />
-        ) : (
-          <img className="tgpost__avatar" src={headUrl(name, 64)} alt="" width={40} height={40} />
-        )}
-        <div className="tgpost__who">
-          <b>{name}</b>
-          <span className="tgpost__sub">
-            {isNews ? 'Новости сервера' : 'Объявление'}
-            {post.source === 'telegram' && ' · из Telegram'}
-          </span>
-        </div>
-        {post.pinned && (
-          <span className="tgpost__pin" title="Закреплено">
-            <Icon name="pin" size={14} />
-          </span>
-        )}
-        <div className="tgpost__menu">
-          <button className="tgpost__more" onClick={() => setMenu(!menu)} aria-label="Ещё">
-            <Icon name="more" size={18} />
-          </button>
-          {menu && (
-            <div className="dropdown">
-              {published && <button onClick={copyLink}>{copied ? 'Скопировано' : 'Скопировать ссылку'}</button>}
-              {post.tg_url && (
-                <a href={post.tg_url} target="_blank" rel="noreferrer">
-                  Открыть в Telegram
-                </a>
-              )}
-              {staff && published && (
-                <button onClick={() => run(() => pinPost(post.id, !post.pinned))}>{post.pinned ? 'Открепить' : 'Закрепить'}</button>
-              )}
-              {(staff || (mine && !published)) && <button onClick={() => setEditing(true)}>Изменить</button>}
-              {(staff || mine) && (
-                <button
-                  className="is-danger"
-                  onClick={() => confirm('Удалить пост? Вернуть его не получится.') && run(() => deletePost(post.id))}
-                >
-                  Удалить
-                </button>
-              )}
-            </div>
+  const menuBox = (
+    <div className="tgpost__menu">
+      <button className="tgpost__more" onClick={() => setMenu(!menu)} aria-label="Ещё">
+        <Icon name="more" size={16} />
+      </button>
+      {menu && (
+        <div className="dropdown">
+          {published && <button onClick={copyLink}>{copied ? 'Скопировано ✓' : 'Скопировать ссылку'}</button>}
+          {post.tg_url && (
+            <a href={post.tg_url} target="_blank" rel="noreferrer">
+              Открыть в Telegram
+            </a>
+          )}
+          {staff && published && (
+            <button onClick={() => run(() => pinPost(post.id, !post.pinned))}>{post.pinned ? 'Открепить' : 'Закрепить'}</button>
+          )}
+          {(staff || (mine && !published)) && <button onClick={() => setEditing(true)}>Изменить</button>}
+          {(staff || mine) && (
+            <button
+              className="is-danger"
+              onClick={() => confirm('Удалить пост? Вернуть его не получится.') && run(() => deletePost(post.id))}
+            >
+              Удалить
+            </button>
           )}
         </div>
-      </header>
+      )}
+    </div>
+  )
+  const signature = isNews && post.author && post.source === 'site' ? post.author.nickname : null
+
+  return (
+    <article
+      ref={ref}
+      id={`post-${post.id}`}
+      className={`tgpost ${isNews ? 'tgpost--news' : 'tgpost--ad'} ${highlight ? 'is-highlight' : ''} ${
+        post.media.length ? 'has-media' : ''
+      }`}
+    >
+      {isNews ? (
+        <div className="tgpost__float">
+          {post.pinned && (
+            <span className="tgpost__pin" title="Закреплено">
+              <Icon name="pin" size={12} />
+            </span>
+          )}
+          {menuBox}
+        </div>
+      ) : (
+        <header className="tgpost__head">
+          <img className="tgpost__avatar" src={headUrl(name, 64)} alt="" width={40} height={40} />
+          <div className="tgpost__who">
+            <b>{name}</b>
+            <span className="tgpost__badge">Объявление</span>
+          </div>
+          {post.pinned && (
+            <span className="tgpost__pin" title="Закреплено">
+              <Icon name="pin" size={12} />
+            </span>
+          )}
+          {menuBox}
+        </header>
+      )}
 
       {post.status === 'pending' && (
         <div className="tgpost__state tgpost__state--wait">
-          {mine && !staff ? 'На проверке у модератора. Пока его видишь только ты.' : 'Ждёт проверки'}
+          {mine && !staff ? '⏳ На проверке у модератора. Пока его видишь только ты.' : '⏳ Ждёт проверки'}
         </div>
       )}
       {post.status === 'rejected' && (
@@ -201,11 +215,10 @@ export function PostCard({
         </div>
       )}
       {!expanded && (
-        <button className="more tgpost__expand" onClick={() => setExpanded(true)}>
+        <button className="tgpost__expand" onClick={() => setExpanded(true)}>
           Показать полностью
         </button>
       )}
-      {isNews && post.author && post.source === 'site' && <div className="tgpost__sign">{post.author.nickname}</div>}
 
       {post.status === 'pending' && staff && <Moderate post={post} onDone={onReload} />}
 
@@ -220,8 +233,8 @@ export function PostCard({
                 disabled={me?.status !== 'approved'}
                 title={me ? undefined : 'Войди, чтобы ставить реакции'}
               >
-                <span>{r.emoji}</span>
-                {r.count}
+                <span className="reaction__emoji">{r.emoji}</span>
+                <span className="reaction__count">{r.count}</span>
               </button>
             ))}
             {me?.status === 'approved' && (
@@ -242,14 +255,17 @@ export function PostCard({
             )}
           </div>
           <div className="tgpost__meta">
-            {post.edited_at && <span>изменено</span>}
             <span className="tgpost__views" title="Просмотры">
-              <Icon name="eye" size={14} />
+              <Icon name="eye" size={13} />
               {compact(post.views)}
             </span>
-            <time dateTime={when} title={new Date(when).toLocaleString('ru-RU')}>
-              {clock(when)}
-            </time>
+            <span>
+              {signature && `${signature}, `}
+              {post.edited_at && 'изменено '}
+              <time dateTime={when} title={new Date(when).toLocaleString('ru-RU')}>
+                {clock(when)}
+              </time>
+            </span>
           </div>
         </div>
       )}
@@ -258,8 +274,18 @@ export function PostCard({
       {published && (
         <>
           <button className={`tgpost__comments ${showComments ? 'is-open' : ''}`} onClick={() => setShowComments(!showComments)}>
-            <Icon name="chat" size={16} />
-            <span>{post.comments ? pluralize(post.comments, ['комментарий', 'комментария', 'комментариев']) : 'Прокомментировать'}</span>
+            {post.commenters?.length ? (
+              <span className="tgpost__faces">
+                {post.commenters.map((n) => (
+                  <img key={n} src={headUrl(n, 32)} alt="" width={24} height={24} />
+                ))}
+              </span>
+            ) : (
+              <Icon name="chat" size={16} />
+            )}
+            <span className="tgpost__ctext">
+              {post.comments ? pluralize(post.comments, ['комментарий', 'комментария', 'комментариев']) : 'Прокомментировать'}
+            </span>
             <Icon name="right" size={12} className="tgpost__chev" />
           </button>
           {showComments && (

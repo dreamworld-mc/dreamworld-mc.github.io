@@ -15,6 +15,9 @@
 // Канал новостей: добавь бота администратором в канал (@DreamWorldNews) —
 // новые посты с фото и видео сами появятся в ленте на сайте, правки тоже.
 //
+// Бот никогда не пишет в канал и в чужие группы: там он только молча читает.
+// Пока сайт не открыт для игроков (Админ-панель → Настройки), бот о нём не упоминает.
+//
 // Токен бота хранится в базе (админ-панель → Настройки), здесь его нет.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -33,6 +36,15 @@ const DEFAULT_WELCOME = `🫶 Здравствуйте!
 
 ✨ Приятной игры!`
 
+// Приветствие, пока сайт держим в секрете
+const QUIET_WELCOME = `🫶 Здравствуйте!
+
+Это бот майнкрафт сервера DreamWorld!
+
+✉️ Есть вопрос, проблема или хочешь на сервер? Просто напиши сюда — сообщение получит администрация, ответ придёт в этот чат.
+
+✨ Приятной игры!`
+
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
 })
@@ -43,6 +55,7 @@ interface Config {
   welcome: string | null
   group: number | null
   channel: string
+  site_public: boolean
   admins: number[]
 }
 
@@ -226,20 +239,16 @@ Deno.serve(async (req) => {
           p_from: msg.from?.id ?? 0,
           ...(bind ? { p_title: msg.chat.title ?? 'Группа' } : {}),
         })
-        await note(
-          msg,
-          err
-            ? '⚠️ База сайта не обновлена: выполни файл 0004_telegram.sql в Supabase ещё раз.'
-            : !ok
-            ? 'Это может сделать только администратор сайта. Подключи Telegram на сайте: Профиль → Уведомления → Подключить, и отправь /bind ещё раз.'
-            : bind
+        // чужим людям и в чужих группах бот ничего не отвечает
+        if (err) console.error(err)
+        if (ok) {
+          await note(
+            msg,
+            bind
               ? '✅ Группа подключена. Сюда будут приходить заявки и сообщения боту.\n\nЧтобы ответить человеку или задать вопрос по заявке — ответь (reply) на сообщение бота.'
               : '🔕 Группа отключена. Уведомления снова пойдут администраторам в личку.',
-        )
-        return new Response('ok')
-      }
-      if (msg.new_chat_members?.some((m) => m.id === botId) && chat !== cfg.group) {
-        await say(chat, 'Привет! Чтобы сюда приходили заявки и сообщения, администратор сайта пусть отправит /bind')
+          )
+        }
         return new Response('ok')
       }
       // в группе администрации реагируем только на ответы на сообщения бота
@@ -268,19 +277,22 @@ Deno.serve(async (req) => {
         )
         return new Response('ok')
       }
-      await say(chat, esc(cfg.welcome || DEFAULT_WELCOME), {
+      const social = [
+        { text: '💬 Discord', url: DISCORD },
+        { text: '📢 Канал', url: CHANNEL },
+      ]
+      await say(chat, esc(cfg.site_public ? cfg.welcome || DEFAULT_WELCOME : QUIET_WELCOME), {
         reply_markup: {
-          inline_keyboard: [
-            [{ text: '📝 Подать заявку', url: `${SITE}/register` }],
-            [
-              { text: '🌐 Сайт', url: SITE },
-              { text: '📜 Конституция', url: `${SITE}/rules` },
-            ],
-            [
-              { text: '💬 Discord', url: DISCORD },
-              { text: '📢 Канал', url: CHANNEL },
-            ],
-          ],
+          inline_keyboard: cfg.site_public
+            ? [
+                [{ text: '📝 Подать заявку', url: `${SITE}/register` }],
+                [
+                  { text: '🌐 Сайт', url: SITE },
+                  { text: '📜 Конституция', url: `${SITE}/rules` },
+                ],
+                social,
+              ]
+            : [social],
         },
       })
       return new Response('ok')

@@ -632,6 +632,7 @@ function TelegramSettings() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [group, setGroup] = useState<string | null>(null)
+  const [sitePublic, setSitePublic] = useState(false)
   const [channel, setChannel] = useState('')
   const [savedChannel, setSavedChannel] = useState('')
 
@@ -643,6 +644,7 @@ function TelegramSettings() {
       const w = await adminGetSetting('telegram_welcome')
       setWelcome(w)
       setSavedWelcome(w)
+      setSitePublic((await adminGetSetting('site_public')) === '1')
       const c = await adminGetSetting('telegram_channel')
       setChannel(c)
       setSavedChannel(c)
@@ -653,6 +655,19 @@ function TelegramSettings() {
   useEffect(() => {
     load()
   }, [load])
+
+  const toggleSite = async () => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await setSetting('site_public', sitePublic ? '' : '1')
+      setSitePublic(!sitePublic)
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message })
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const saveChannel = async () => {
     setBusy(true)
@@ -845,8 +860,23 @@ function TelegramSettings() {
           </p>
         </div>
       )}
+      {connected && (
+        <div className={`surprise ${sitePublic ? 'is-on' : ''}`}>
+          <div>
+            <b>{sitePublic ? 'Сайт открыт для игроков' : 'Сайт пока секрет'}</b>
+            <p className="muted small">
+              {sitePublic
+                ? 'Бот показывает приветствие ниже и кнопки «Подать заявку», «Сайт», «Конституция».'
+                : 'Бот не упоминает сайт: короткое приветствие и кнопки только на Discord и канал. В канал и чужие группы бот никогда ничего не пишет.'}
+            </p>
+          </div>
+          <button className={`btn btn--small ${sitePublic ? '' : 'btn--primary'}`} disabled={busy} onClick={toggleSite}>
+            {sitePublic ? 'Снова скрыть' : 'Открыть сайт'}
+          </button>
+        </div>
+      )}
       <label className="field">
-        <span>Приветствие по /start</span>
+        <span>Приветствие по /start{sitePublic ? '' : ' — когда сайт откроется'}</span>
         <textarea
           rows={6}
           maxLength={3500}
