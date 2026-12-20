@@ -18,8 +18,7 @@ export interface Profile {
   cover?: string | null
   accent?: string | null
   status_text?: string | null
-  city?: string | null
-  clan?: string | null
+  city_id?: string | null
   badges?: string[]
 }
 

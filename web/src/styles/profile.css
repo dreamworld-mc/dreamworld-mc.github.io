@@ -689,3 +689,180 @@ html[data-compact='1'] .tgpost__text {
     background: rgba(255, 210, 63, 0.08);
   }
 }
+
+/* ============ Статистика ============ */
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pstats {
+  grid-template-columns: repeat(4, 1fr);
+}
+.sfacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+.sfact {
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-left: 3px solid var(--accent);
+}
+.sgroups {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+.sgroup {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.sgroup h3 {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+.sgroup dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sgroup dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px dashed var(--border);
+  font-size: 0.88rem;
+}
+.sgroup dl div:first-child {
+  border-top: 0;
+}
+.sgroup dt {
+  color: var(--muted);
+}
+.sgroup dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+}
+
+/* ============ Города ============ */
+.pf-editor__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.city-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--yellow);
+}
+.city-now > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.city-pick {
+  display: flex;
+  gap: 8px;
+}
+.city-pick select {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.city-req {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px dashed var(--border-strong);
+}
+.city-req > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.city-req small {
+  color: var(--muted);
+}
+.city-req--pending small {
+  color: var(--yellow);
+}
+.city-req--rejected small {
+  color: var(--red);
+}
+.city-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+.city-form p {
+  margin: 0;
+}
+.city-new {
+  align-self: flex-start;
+}
+.city-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.city-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.city-card__head h3 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+.city-card__head a {
+  color: var(--yellow);
+}
+.city-card__desc {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.city-card__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.city-card__actions input {
+  flex: 1 1 220px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+@media (max-width: 760px) {
+  .pstats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sgroups {
+    grid-template-columns: 1fr;
+  }
+  .city-pick {
+    flex-direction: column;
+  }
+}

@@ -2,6 +2,7 @@
 // Без Supabase (демо-режим) всё хранится в браузере.
 import { supabase } from './supabase'
 import { demo, uploadAttachments } from './api'
+import { listCities } from './cities'
 import type { CSSProperties } from 'react'
 import type { Profile, Role, PlayerStatus } from './types'
 
@@ -14,17 +15,50 @@ export interface Links {
   twitch?: string
 }
 
+/** Статистика с сервера — её присылает плагин. Расстояния в метрах, урон в сердечках. */
 export interface PlayerStats {
   online: boolean
   last_seen: string | null
+  first_join: string | null
   playtime_minutes: number
+  longest_session_minutes: number
   /** null — игрок скрыл баланс */
   balance: number | null
+  advancements: number
   deaths: number
   mob_kills: number
+  player_kills: number
+  damage_dealt: number
+  damage_taken: number
+  raids_won: number
   blocks_placed: number
   blocks_mined: number
+  diamonds_mined: number
+  debris_mined: number
+  items_crafted: number
+  items_enchanted: number
+  walk_m: number
+  sprint_m: number
+  swim_m: number
+  elytra_m: number
+  boat_m: number
+  ride_m: number
+  minecart_m: number
+  jumps: number
+  fish_caught: number
+  animals_bred: number
+  villager_trades: number
+  times_slept: number
+  food_eaten: number
+  top_mob: string | null
+  top_block: string | null
   updated_at: string
+}
+
+export interface CityRef {
+  id: string
+  name: string
+  is_mayor: boolean
 }
 
 export interface PublicProfile {
@@ -34,8 +68,7 @@ export interface PublicProfile {
   status: PlayerStatus
   bio: string | null
   status_text: string | null
-  city: string | null
-  clan: string | null
+  city: CityRef | null
   cover: string | null
   accent: string | null
   badges: string[]
@@ -70,8 +103,6 @@ export interface MySettings {
 export interface CardInput {
   bio: string
   status_text: string
-  city: string
-  clan: string
   accent: string | null
   cover: string | null
   links: Links
@@ -137,8 +168,31 @@ type DemoExtra = Record<string, Partial<MySettings>>
 const readExtra = (): DemoExtra => JSON.parse(localStorage.getItem(EXTRA_KEY) ?? '{}')
 const writeExtra = (x: DemoExtra) => localStorage.setItem(EXTRA_KEY, JSON.stringify(x))
 const DEMO_STATS: Record<string, Partial<PlayerStats>> = {
-  steve: { online: true, playtime_minutes: 7340, balance: 1250, deaths: 41, mob_kills: 2210, blocks_placed: 48210, blocks_mined: 91233 },
-  mrgr1zzx: { online: false, playtime_minutes: 12890, balance: 5400, deaths: 12, mob_kills: 980, blocks_placed: 120400, blocks_mined: 70110 },
+  steve: {
+    online: true, playtime_minutes: 7340, longest_session_minutes: 412, balance: 1250, advancements: 58, deaths: 41,
+    mob_kills: 2210, player_kills: 3, damage_dealt: 18450, damage_taken: 9120, raids_won: 2, blocks_placed: 48210,
+    blocks_mined: 91233, diamonds_mined: 214, debris_mined: 19, items_crafted: 15320, items_enchanted: 37,
+    walk_m: 182400, sprint_m: 96300, swim_m: 8100, elytra_m: 241000, boat_m: 12500, ride_m: 4300, minecart_m: 2100,
+    jumps: 40210, fish_caught: 88, animals_bred: 312, villager_trades: 540, times_slept: 120, food_eaten: 1830,
+    top_mob: 'minecraft:zombie', top_block: 'minecraft:deepslate',
+  },
+  mrgr1zzx: {
+    online: false, playtime_minutes: 12890, longest_session_minutes: 655, balance: 5400, advancements: 91, deaths: 12,
+    mob_kills: 980, player_kills: 0, damage_dealt: 7400, damage_taken: 3100, raids_won: 0, blocks_placed: 120400,
+    blocks_mined: 70110, diamonds_mined: 96, debris_mined: 4, items_crafted: 30210, items_enchanted: 12,
+    walk_m: 320100, sprint_m: 40500, swim_m: 2300, elytra_m: 12000, boat_m: 800, ride_m: 0, minecart_m: 15400,
+    jumps: 61200, fish_caught: 3, animals_bred: 40, villager_trades: 95, times_slept: 260, food_eaten: 2400,
+    top_mob: 'minecraft:skeleton', top_block: 'minecraft:stone_bricks',
+  },
+}
+
+const EMPTY_STATS: PlayerStats = {
+  online: false, last_seen: null, first_join: null, playtime_minutes: 0, longest_session_minutes: 0, balance: 0,
+  advancements: 0, deaths: 0, mob_kills: 0, player_kills: 0, damage_dealt: 0, damage_taken: 0, raids_won: 0,
+  blocks_placed: 0, blocks_mined: 0, diamonds_mined: 0, debris_mined: 0, items_crafted: 0, items_enchanted: 0,
+  walk_m: 0, sprint_m: 0, swim_m: 0, elytra_m: 0, boat_m: 0, ride_m: 0, minecart_m: 0, jumps: 0, fish_caught: 0,
+  animals_bred: 0, villager_trades: 0, times_slept: 0, food_eaten: 0, top_mob: null, top_block: null,
+  updated_at: new Date(0).toISOString(),
 }
 
 function canSee(level: Visibility, self: boolean, me: Profile | null) {
@@ -149,6 +203,7 @@ function canSee(level: Visibility, self: boolean, me: Profile | null) {
 
 export async function getPlayerProfile(nick: string, me: Profile | null): Promise<PublicProfile | null> {
   if (!supabase) {
+    const cities = await listCities(me) // заодно создаёт демо-города
     const p = demo.findProfile(nick)
     if (!p) return null
     const self = me?.id === p.id
@@ -156,6 +211,7 @@ export async function getPlayerProfile(nick: string, me: Profile | null): Promis
     const x = readExtra()[p.id] ?? {}
     const privacy = { ...DEFAULT_PRIVACY, ...x.privacy }
     const st = DEMO_STATS[p.id]
+    const city = p.city_id ? cities.find((c) => c.id === p.city_id && c.status === 'approved') : undefined
     return {
       id: p.id,
       nickname: p.nickname,
@@ -163,8 +219,7 @@ export async function getPlayerProfile(nick: string, me: Profile | null): Promis
       status: p.status,
       bio: p.bio ?? null,
       status_text: p.status_text ?? null,
-      city: p.city ?? (p.id === 'steve' ? 'Мельница' : null),
-      clan: p.clan ?? null,
+      city: city ? { id: city.id, name: city.name, is_mayor: city.mayor === p.nickname } : null,
       cover: p.cover ?? null,
       accent: p.accent ?? null,
       badges: p.badges ?? (p.id === 'mrgr1zzx' ? ['founder', 'builder'] : p.id === 'steve' ? ['helper'] : []),
@@ -176,13 +231,9 @@ export async function getPlayerProfile(nick: string, me: Profile | null): Promis
       stats:
         st && canSee(privacy.stats, self, me)
           ? {
-              online: false,
+              ...EMPTY_STATS,
               last_seen: new Date(Date.now() - 3 * 3_600_000).toISOString(),
-              playtime_minutes: 0,
-              deaths: 0,
-              mob_kills: 0,
-              blocks_placed: 0,
-              blocks_mined: 0,
+              first_join: p.created_at,
               updated_at: new Date().toISOString(),
               ...st,
               balance: canSee(privacy.balance, self, me) ? (st.balance ?? 0) : null,
@@ -216,8 +267,6 @@ export async function saveProfileCard(me: Profile, v: CardInput) {
     demo.updateProfile(me.id, {
       bio: clean(v.bio),
       status_text: clean(v.status_text),
-      city: clean(v.city),
-      clan: clean(v.clan),
       accent: v.accent,
       cover: v.cover,
     })

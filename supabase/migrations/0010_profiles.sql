@@ -1,19 +1,37 @@
--- DreamWorld — профили игроков: публичная страница /u/ник, оформление, приватность, уведомления
--- и статистика с сервера (её будет присылать плагин).
+-- DreamWorld — профили игроков: публичная страница /u/ник, оформление, приватность, уведомления,
+-- города (игрок подаёт заявку, администрация одобряет) и статистика с сервера (её присылает плагин).
+
+-- ---------- Города ----------
+create table if not exists public.cities (
+  id            uuid primary key default gen_random_uuid(),
+  name          text not null check (char_length(name) between 2 and 32),
+  description   text check (char_length(description) <= 500),
+  mayor_id      uuid references public.profiles (id) on delete set null,  -- кто зарегистрировал
+  status        text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  reject_reason text,
+  x             integer,          -- примерные координаты в верхнем мире
+  z             integer,
+  station       text,             -- станция на карте Незера — укажет администрация
+  created_at    timestamptz not null default now(),
+  reviewed_at   timestamptz
+);
+create unique index if not exists cities_name_key on public.cities (lower(name)) where status <> 'rejected';
+alter table public.cities enable row level security;
+drop policy if exists "cities read" on public.cities;
+create policy "cities read" on public.cities for select
+  using (status = 'approved' or mayor_id = auth.uid() or public.is_staff());
 
 -- ---------- Оформление профиля (видно всем) ----------
 alter table public.profiles
   add column if not exists cover text,                     -- 'preset:<имя>' или ссылка на загруженную картинку
   add column if not exists accent text,                    -- цвет профиля из палитры
   add column if not exists status_text text,               -- «строю мост в Незере»
-  add column if not exists city text,
-  add column if not exists clan text,
+  add column if not exists city_id uuid references public.cities (id) on delete set null,
   add column if not exists badges text[] not null default '{}';  -- значки: выдаёт администрация
 
 do $$ begin
   alter table public.profiles add constraint profiles_card check (
-    char_length(coalesce(status_text, '')) <= 80 and char_length(coalesce(city, '')) <= 32
-    and char_length(coalesce(clan, '')) <= 32 and char_length(coalesce(cover, '')) <= 300
+    char_length(coalesce(status_text, '')) <= 80 and char_length(coalesce(cover, '')) <= 300
     and (accent is null or accent in ('yellow', 'red', 'orange', 'green', 'cyan', 'blue', 'violet', 'pink', 'white')));
 exception when duplicate_object then null; end $$;
 
@@ -60,12 +78,43 @@ create table if not exists public.player_stats (
   profile_id       uuid primary key references public.profiles (id) on delete cascade,
   online           boolean not null default false,
   last_seen        timestamptz,
+  first_join       timestamptz,
   playtime_minutes integer not null default 0,
+  longest_session_minutes integer not null default 0,
   balance          bigint not null default 0,      -- АР
+  advancements     integer not null default 0,     -- выполнено достижений
+  -- бой
   deaths           integer not null default 0,
   mob_kills        integer not null default 0,
+  player_kills     integer not null default 0,
+  damage_dealt     bigint not null default 0,      -- в сердечках
+  damage_taken     bigint not null default 0,
+  raids_won        integer not null default 0,
+  -- стройка и шахта
   blocks_placed    bigint not null default 0,
   blocks_mined     bigint not null default 0,
+  diamonds_mined   integer not null default 0,
+  debris_mined     integer not null default 0,     -- древние обломки
+  items_crafted    bigint not null default 0,
+  items_enchanted  integer not null default 0,
+  -- путешествия, метры
+  walk_m           bigint not null default 0,
+  sprint_m         bigint not null default 0,
+  swim_m           bigint not null default 0,
+  elytra_m         bigint not null default 0,
+  boat_m           bigint not null default 0,
+  ride_m           bigint not null default 0,      -- лошади, свиньи, страйдеры
+  minecart_m       bigint not null default 0,
+  jumps            bigint not null default 0,
+  -- жизнь
+  fish_caught      integer not null default 0,
+  animals_bred     integer not null default 0,
+  villager_trades  integer not null default 0,
+  times_slept      integer not null default 0,
+  food_eaten       integer not null default 0,
+  -- любимое: id из Minecraft, например minecraft:zombie
+  top_mob          text,
+  top_block        text,
   updated_at       timestamptz not null default now()
 );
 alter table public.player_stats enable row level security;   -- читается только через player_profile
@@ -97,8 +146,6 @@ begin
   update public.profiles
      set bio = nullif(left(trim(coalesce(p ->> 'bio', '')), 500), ''),
          status_text = nullif(left(trim(coalesce(p ->> 'status_text', '')), 80), ''),
-         city = nullif(left(trim(coalesce(p ->> 'city', '')), 32), ''),
-         clan = nullif(left(trim(coalesce(p ->> 'clan', '')), 32), ''),
          accent = nullif(p ->> 'accent', ''),
          cover = v_cover
    where id = auth.uid();
@@ -182,17 +229,16 @@ begin
 
   return jsonb_build_object(
     'id', p.id, 'nickname', p.nickname, 'role', p.role, 'status', p.status,
-    'bio', p.bio, 'status_text', p.status_text, 'city', p.city, 'clan', p.clan,
+    'bio', p.bio, 'status_text', p.status_text,
+    'city', (select jsonb_build_object('id', c.id, 'name', c.name, 'is_mayor', c.mayor_id = p.id)
+               from public.cities c where c.id = p.city_id and c.status = 'approved'),
     'cover', p.cover, 'accent', p.accent, 'badges', to_jsonb(p.badges),
     'created_at', p.created_at, 'joined_at', joined, 'linked', p.minecraft_uuid is not null,
     'is_me', coalesce(self, false),
     'links', case when private.can_see(private.privacy_of(p.id, 'links'), self, viewer_player)
                   then coalesce(pv.links, '{}'::jsonb) end,
     'stats', case when s.profile_id is not null and private.can_see(private.privacy_of(p.id, 'stats'), self, viewer_player)
-                  then jsonb_build_object(
-                    'online', s.online, 'last_seen', s.last_seen, 'playtime_minutes', s.playtime_minutes,
-                    'deaths', s.deaths, 'mob_kills', s.mob_kills, 'blocks_placed', s.blocks_placed,
-                    'blocks_mined', s.blocks_mined, 'updated_at', s.updated_at,
+                  then (to_jsonb(s) - 'profile_id' - 'balance') || jsonb_build_object(
                     'balance', case when private.can_see(private.privacy_of(p.id, 'balance'), self, viewer_player)
                                     then s.balance end) end,
     'counts', jsonb_build_object(
@@ -295,3 +341,161 @@ $$;
 drop trigger if exists post_comments_notify on public.post_comments;
 create trigger post_comments_notify after insert on public.post_comments
   for each row execute function private.notify_ad_comment();
+
+
+-- ---------- Города: заявка, проверка, жители ----------
+create or replace function public.register_city(p_name text, p_description text, p_x integer, p_z integer)
+returns uuid
+language plpgsql
+security definer set search_path = public, private
+as $$
+declare
+  v_name text := regexp_replace(trim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_id uuid;
+  me text;
+begin
+  if not private.me_active() then raise exception 'forbidden'; end if;
+  if char_length(v_name) < 2 or char_length(v_name) > 32 then raise exception 'bad city name'; end if;
+  if exists (select 1 from public.cities where mayor_id = auth.uid() and status = 'pending') then
+    raise exception 'city pending';
+  end if;
+  if exists (select 1 from public.cities where lower(name) = lower(v_name) and status <> 'rejected') then
+    raise exception 'city taken';
+  end if;
+  if abs(coalesce(p_x, 0)) > 30000000 or abs(coalesce(p_z, 0)) > 30000000 then raise exception 'bad coords'; end if;
+  insert into public.cities (name, description, mayor_id, x, z)
+  values (v_name, nullif(left(trim(coalesce(p_description, '')), 500), ''), auth.uid(), p_x, p_z)
+  returning id into v_id;
+  select nickname into me from public.profiles where id = auth.uid();
+  perform private.tg_to_admins(
+    format(E'🏙 <b>Заявка на город «%s»</b>\nОт: %s%s', private.tg_esc(v_name), private.tg_esc(me),
+           case when p_x is not null and p_z is not null then format(E'\nКоординаты: %s %s', p_x, p_z) else '' end),
+    'Открыть', 'https://dreamworld-mc.github.io/app/admin?tab=cities');
+  return v_id;
+end;
+$$;
+grant execute on function public.register_city(text, text, integer, integer) to authenticated;
+
+create or replace function public.review_city(p_id uuid, p_approve boolean, p_reason text default null)
+returns void
+language plpgsql
+security definer set search_path = public, private
+as $$
+declare
+  c public.cities;
+  chat bigint;
+begin
+  if not public.is_staff() then raise exception 'forbidden'; end if;
+  select * into c from public.cities where id = p_id;
+  if c.id is null or c.status <> 'pending' then raise exception 'not pending'; end if;
+  update public.cities
+     set status = case when p_approve then 'approved' else 'rejected' end,
+         reject_reason = case when p_approve then null else nullif(trim(p_reason), '') end,
+         reviewed_at = now()
+   where id = p_id;
+  if p_approve and c.mayor_id is not null then
+    update public.profiles set city_id = p_id where id = c.mayor_id;
+  end if;
+  select chat_id into chat from public.telegram_links where profile_id = c.mayor_id;
+  perform private.tg_send(chat,
+    case when p_approve then format('🏙 <b>Город «%s» зарегистрирован!</b> Ты его мэр.', private.tg_esc(c.name))
+         else format(E'🏙 <b>Город «%s» не зарегистрировали.</b>%s', private.tg_esc(c.name),
+                     case when nullif(trim(p_reason), '') is not null then E'\n\n💬 ' || private.tg_esc(trim(p_reason)) else '' end) end,
+    'Открыть', 'https://dreamworld-mc.github.io/app/profile');
+end;
+$$;
+grant execute on function public.review_city(uuid, boolean, text) to authenticated;
+
+-- мэр или администрация меняют описание и координаты; название и мэра — только администрация
+create or replace function public.update_city(p_id uuid, p jsonb)
+returns void
+language plpgsql
+security definer set search_path = public, private
+as $$
+declare
+  c public.cities;
+  staff boolean := public.is_staff();
+  v_name text;
+begin
+  select * into c from public.cities where id = p_id;
+  if c.id is null or not (staff or c.mayor_id = auth.uid()) then raise exception 'forbidden'; end if;
+  if p ? 'name' then
+    if not staff then raise exception 'forbidden'; end if;
+    v_name := regexp_replace(trim(coalesce(p ->> 'name', '')), '\s+', ' ', 'g');
+    if char_length(v_name) < 2 or char_length(v_name) > 32 then raise exception 'bad city name'; end if;
+    if exists (select 1 from public.cities where lower(name) = lower(v_name) and status <> 'rejected' and id <> p_id) then
+      raise exception 'city taken';
+    end if;
+  end if;
+  if p ? 'mayor' and not staff then raise exception 'forbidden'; end if;
+  update public.cities
+     set name = coalesce(v_name, name),
+         description = case when p ? 'description' then nullif(left(trim(coalesce(p ->> 'description', '')), 500), '') else description end,
+         x = case when p ? 'x' then (p ->> 'x')::integer else x end,
+         z = case when p ? 'z' then (p ->> 'z')::integer else z end,
+         station = case when p ? 'station' and staff then nullif(left(trim(coalesce(p ->> 'station', '')), 40), '') else station end,
+         mayor_id = case when p ? 'mayor' then (select id from public.profiles where lower(nickname) = lower(trim(p ->> 'mayor'))) else mayor_id end
+   where id = p_id;
+  if p ? 'mayor' then
+    update public.profiles set city_id = p_id
+     where id = (select mayor_id from public.cities where id = p_id) and c.status = 'approved';
+  end if;
+end;
+$$;
+grant execute on function public.update_city(uuid, jsonb) to authenticated;
+
+create or replace function public.delete_city(p_id uuid)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+begin
+  if not (public.is_staff()
+          or exists (select 1 from public.cities where id = p_id and mayor_id = auth.uid() and status <> 'approved')) then
+    raise exception 'forbidden';
+  end if;
+  delete from public.cities where id = p_id;
+end;
+$$;
+grant execute on function public.delete_city(uuid) to authenticated;
+
+-- поселиться в городе (null — выйти). Мэр не может уйти из своего города.
+create or replace function public.set_my_city(p_id uuid)
+returns void
+language plpgsql
+security definer set search_path = public, private
+as $$
+begin
+  if not private.me_active() then raise exception 'forbidden'; end if;
+  if p_id is not null and not exists (select 1 from public.cities where id = p_id and status = 'approved') then
+    raise exception 'no city';
+  end if;
+  if exists (select 1 from public.profiles pr join public.cities c on c.id = pr.city_id
+              where pr.id = auth.uid() and c.mayor_id = auth.uid() and c.status = 'approved'
+                and c.id is distinct from p_id) then
+    raise exception 'mayor';
+  end if;
+  update public.profiles set city_id = p_id where id = auth.uid();
+end;
+$$;
+grant execute on function public.set_my_city(uuid) to authenticated;
+
+-- список городов: всем одобренные, мэру — его заявки, администрации — все
+create or replace function public.cities_list()
+returns jsonb
+language sql
+stable
+security definer set search_path = public
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', c.id, 'name', c.name, 'description', c.description, 'status', c.status,
+           'reject_reason', case when c.mayor_id = auth.uid() or public.is_staff() then c.reject_reason end,
+           'x', c.x, 'z', c.z, 'station', c.station, 'created_at', c.created_at,
+           'mayor', (select nickname from public.profiles where id = c.mayor_id),
+           'is_mine', c.mayor_id = auth.uid(),
+           'residents', (select count(*) from public.profiles pr where pr.city_id = c.id and pr.status = 'approved'))
+         order by c.status = 'approved', lower(c.name)), '[]'::jsonb)
+    from public.cities c
+   where c.status = 'approved' or c.mayor_id = auth.uid() or public.is_staff();
+$$;
+grant execute on function public.cities_list() to anon, authenticated;

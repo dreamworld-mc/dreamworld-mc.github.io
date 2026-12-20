@@ -107,6 +107,12 @@ npm run dev
 
 - Публичная страница `/u/<ник>` открывается всем, даже гостям. На ней: 3D-скин, обложка, цвет, статус, город, клан, значки, ссылки, статистика с сервера и последние объявления.
 - Настройки в кабинете (`/app/profile`) разбиты на вкладки: Профиль, Приватность, Уведомления, Аккаунт и Вид.
-- Статистику пишет плагин сервера в таблицу `public.player_stats` с ключом service_role (только на сервере):
-  `profile_id`, `online`, `last_seen`, `playtime_minutes`, `balance` (АР), `deaths`, `mob_kills`, `blocks_placed`, `blocks_mined`, `updated_at`.
+- Статистику пишет плагин сервера в таблицу `public.player_stats` с ключом service_role (только на сервере). Одна строка на игрока, `profile_id` = id профиля:
+  - общее: `online`, `last_seen`, `first_join`, `playtime_minutes`, `longest_session_minutes`, `balance` (АР), `advancements`;
+  - бой: `deaths`, `mob_kills`, `player_kills`, `damage_dealt`, `damage_taken` (в сердечках), `raids_won`;
+  - стройка: `blocks_placed`, `blocks_mined`, `diamonds_mined`, `debris_mined`, `items_crafted`, `items_enchanted`;
+  - путешествия, в метрах: `walk_m`, `sprint_m`, `swim_m`, `elytra_m`, `boat_m`, `ride_m`, `minecart_m`, `jumps`;
+  - жизнь: `fish_caught`, `animals_bred`, `villager_trades`, `times_slept`, `food_eaten`;
+  - любимое: `top_mob`, `top_block` (id вида `minecraft:zombie`), `updated_at`.
+- Города: игрок подаёт заявку в настройках профиля. Администрация одобряет её в админ-панели (вкладка «Города»), и автор становится мэром. Остальные игроки могут поселиться в городе. Поле `cities.station` — для будущей карты Незера.
 - Кто что видит, решает сам игрок. Это хранится в `profile_private.privacy` (`all` / `players` / `nobody`), а читается через RPC `player_profile`.

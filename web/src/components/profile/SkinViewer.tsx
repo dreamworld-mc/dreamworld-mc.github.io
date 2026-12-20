@@ -30,8 +30,9 @@ export default function SkinViewer({ nick, size = 260 }: { nick: string; size?: 
         })
         v.fov = 40
         v.zoom = 0.82
-        v.autoRotate = !calm
-        v.autoRotateSpeed = 0.5
+        // чуть развёрнут к зрителю; покрутить можно мышкой или пальцем
+        v.playerObject.rotation.y = 0.5
+        v.autoRotate = false
         v.controls.enableZoom = false
         v.animation = calm ? null : new s.IdleAnimation()
         viewer.current = v
@@ -51,7 +52,6 @@ export default function SkinViewer({ nick, size = 260 }: { nick: string; size?: 
     if (!v) return
     v.animation =
       p === 'walk' ? new s.WalkingAnimation() : p === 'run' ? new s.RunningAnimation() : p === 'wave' ? new s.WaveAnimation() : new s.IdleAnimation()
-    v.autoRotate = false
   }
 
   if (broken)

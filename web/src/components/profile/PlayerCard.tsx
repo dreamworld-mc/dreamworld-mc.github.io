@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../Icon'
+import { StatsView } from './StatsView'
 import { formatDate } from '../../lib/format'
 import { isVideoUrl } from '../../lib/api'
-import { BADGES, accentColor, coverStyle, playtime, setBadges, type PublicProfile } from '../../lib/profile'
+import { BADGES, accentColor, coverStyle, setBadges, type PublicProfile } from '../../lib/profile'
 import type { Profile } from '../../lib/types'
 
 const SkinViewer = lazy(() => import('./SkinViewer'))
@@ -24,7 +25,6 @@ const ago = (iso: string | null) => {
   return formatDate(iso)
 }
 
-const num = (n: number) => n.toLocaleString('ru-RU')
 
 interface Props {
   p: PublicProfile
@@ -59,13 +59,9 @@ export function PlayerCard({ p, me, preview, onChanged }: Props) {
           <div className="pcard__tags">
             <span className={`tag ${ROLE[p.role].cls}`}>{ROLE[p.role].label}</span>
             {p.city && (
-              <span className="tag tag--outline">
-                <Icon name="home" size={12} /> {p.city}
-              </span>
-            )}
-            {p.clan && (
-              <span className="tag tag--outline">
-                <Icon name="shield" size={12} /> {p.clan}
+              <span className="tag tag--outline" title={p.city.is_mayor ? 'Мэр города' : 'Житель города'}>
+                <Icon name="home" size={12} /> {p.city.name}
+                {p.city.is_mayor && ' · мэр'}
               </span>
             )}
             {p.status === 'banned' && <span className="tag tag--red">Заблокирован</span>}
@@ -176,28 +172,13 @@ function Stats({ p }: { p: PublicProfile }) {
         </p>
       </section>
     )
-  const items: [string, string][] = [
-    ['Наиграно', playtime(s.playtime_minutes)],
-    ['Баланс', s.balance === null ? 'скрыт' : `${num(s.balance)} АР`],
-    ['Поставлено блоков', num(s.blocks_placed)],
-    ['Сломано блоков', num(s.blocks_mined)],
-    ['Убито мобов', num(s.mob_kills)],
-    ['Смертей', num(s.deaths)],
-  ]
   return (
     <section className="pcard__section">
       <h2>
         Статистика
         <small className="muted">{s.online ? 'сейчас в игре' : `был в игре ${ago(s.last_seen)}`}</small>
       </h2>
-      <div className="pstats">
-        {items.map(([k, v]) => (
-          <div key={k} className="pstat">
-            <b>{v}</b>
-            <span>{k}</span>
-          </div>
-        ))}
-      </div>
+      <StatsView s={s} />
     </section>
   )
 }

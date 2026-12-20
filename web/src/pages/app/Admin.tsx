@@ -27,8 +27,9 @@ import type { Application, ApplicationMessage, ApplicationStatus, PlayerStatus, 
 import { Icon } from '../../components/Icon'
 import { Thread } from '../../components/Thread'
 import { Attachments } from '../../components/Attachments'
+import { AdminCities } from '../../components/profile/AdminCities'
 
-type Tab = 'apps' | 'players' | 'settings'
+type Tab = 'apps' | 'players' | 'cities' | 'settings'
 
 const APP_STATUS: Record<ApplicationStatus, { label: string; cls: string }> = {
   pending: { label: 'Ждёт решения', cls: 'tag--gold' },
@@ -44,7 +45,8 @@ const FILTER_LABEL: Record<ApplicationStatus, string> = {
 }
 export function Admin() {
   const { profile } = useAuth()
-  const [tab, setTab] = useState<Tab>('apps')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => (params.get('tab') === 'cities' ? 'cities' : 'apps'))
   const [apps, setApps] = useState<Application[]>([])
   const [error, setError] = useState('')
 
@@ -73,6 +75,9 @@ export function Admin() {
           <button className={tab === 'players' ? 'is-active' : ''} onClick={() => setTab('players')}>
             Игроки
           </button>
+          <button className={tab === 'cities' ? 'is-active' : ''} onClick={() => setTab('cities')}>
+            Города
+          </button>
           <button className={tab === 'settings' ? 'is-active' : ''} onClick={() => setTab('settings')}>
             Настройки
           </button>
@@ -81,6 +86,7 @@ export function Admin() {
       {error && <div className="alert alert--error">{error}</div>}
       {tab === 'apps' && <Applications apps={apps} reload={loadApps} />}
       {tab === 'players' && <Players me={profile.id} />}
+      {tab === 'cities' && <AdminCities me={profile} />}
       {tab === 'settings' && (
         <div className="stack">
           <TelegramSettings />

@@ -149,6 +149,9 @@ export const demo = {
     db.profiles = db.profiles.map((p) => (p.id === id ? { ...p, ...patch } : p))
     writeDb(db)
   },
+  countCity(cityId: string) {
+    return readDb().profiles.filter((p) => p.city_id === cityId && p.status === 'approved').length
+  },
   reset() {
     localStorage.removeItem(DB_KEY)
   },
